@@ -30,14 +30,48 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for Next.js frontend running on localhost:3000
+# Enable CORS for Next.js frontend
+cors_env = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+if cors_env:
+    allowed_origins = [o.strip() for o in cors_env.split(",") if o.strip()]
+    allow_credentials = True
+else:
+    allowed_origins = ["*"]
+    allow_credentials = False
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+def sanitize_filename(filename: str) -> str:
+    """Validates and strips unsafe characters from filenames to prevent directory traversal."""
+    clean_name = Path(filename).name.strip()
+    if not clean_name or clean_name in {".", ".."} or any(c in clean_name for c in [":", "/", "\\", "\0"]):
+        raise HTTPException(status_code=400, detail="Invalid filename parameter.")
+    return clean_name
+
+def find_master_output_file() -> Optional[Path]:
+    """Resolves active or most recently generated master video file."""
+    if JOB_STATE.get("output_file"):
+        p = Path(JOB_STATE["output_file"]).resolve()
+        if p.is_file():
+            return p
+    output_dir = Path("output").resolve()
+    if not output_dir.exists():
+        return None
+    for candidate_name in ["MASTER_FINAL_1080p.mp4", "MASTER_FINAL_4k.mp4"]:
+        candidate = output_dir / candidate_name
+        if candidate.is_file():
+            return candidate
+    mp4s = [f for f in output_dir.glob("*.mp4") if f.is_file() and not f.name.startswith(".")]
+    if mp4s:
+        mp4s.sort(key=lambda f: f.stat().st_mtime, reverse=True)
+        return mp4s[0]
+    return None
 
 # Global cancellation event and job state
 CANCEL_EVENT = threading.Event()
@@ -65,7 +99,14 @@ class EditVideoRequest(BaseModel):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "video_editor_pipeline"}
+    import shutil
+    ffmpeg_on_path = shutil.which("ffmpeg") is not None
+    return {
+        "status": "ok",
+        "service": "video_editor_pipeline",
+        "ffmpeg": ffmpeg_on_path,
+        "active_job": JOB_STATE["status"],
+    }
 
 
 @app.post("/api/scan-scenes")
@@ -178,8 +219,11 @@ def clear_scenes_endpoint():
 def delete_scene_endpoint(filename: str):
     """Deletes a specific scene file from input_scenes safely and returns updated scene list."""
     try:
-        clean_name = Path(filename).name
-        target_file = Path("input_scenes").resolve() / clean_name
+        clean_name = sanitize_filename(filename)
+        input_path = Path("input_scenes").resolve()
+        target_file = (input_path / clean_name).resolve()
+        if not target_file.is_relative_to(input_path):
+            raise HTTPException(status_code=403, detail="Forbidden target path.")
         if target_file.exists():
             import gc, time
             gc.collect()
@@ -201,7 +245,7 @@ def delete_scene_endpoint(filename: str):
                 except Exception:
                     pass
 
-        target_dir = Path("input_scenes").resolve()
+        target_dir = input_path
         try:
             probes = scan_and_sort_scenes(target_dir)
         except (FileNotFoundError, ValueError):
@@ -224,6 +268,8 @@ def delete_scene_endpoint(filename: str):
                 for p in probes
             ]
         }
+    except HTTPException:
+        raise
     except Exception as e:
         return {"success": False, "deleted": filename, "error": str(e), "scenes": []}
 
@@ -240,6 +286,9 @@ def open_folder_endpoint(req: OpenFolderRequest):
         if norm_folder not in ALLOWED_OPEN_FOLDERS:
             raise HTTPException(status_code=403, detail="Access to specified folder is forbidden.")
         target_dir = Path(norm_folder).resolve()
+        cwd = Path.cwd().resolve()
+        if not target_dir.is_relative_to(cwd):
+            raise HTTPException(status_code=403, detail="Access outside workspace is forbidden.")
         target_dir.mkdir(parents=True, exist_ok=True)
         if hasattr(os, "startfile"):
             os.startfile(str(target_dir))
@@ -382,9 +431,11 @@ def trigger_clean_scenes(request: EditVideoRequest, background_tasks: Background
 def get_status():
     """Polls progress of the active editing task."""
     global JOB_STATE
-    out_master = Path("output/MASTER_FINAL_1080p.mp4").resolve()
+    master_file = find_master_output_file()
     state = dict(JOB_STATE)
-    state["has_master"] = out_master.exists()
+    state["has_master"] = master_file is not None
+    if master_file and not state.get("output_file"):
+        state["output_file"] = str(master_file)
     return state
 
 
@@ -398,11 +449,10 @@ CORS_STREAM_HEADERS = {
 @app.api_route("/api/scene-video/{filename}", methods=["GET", "HEAD"])
 def stream_scene_video(filename: str):
     """Streams a scene video for the web video preview player."""
+    clean_name = sanitize_filename(filename)
     input_path = Path("input_scenes").resolve()
-    clean_name = Path(filename).name
     target = (input_path / clean_name).resolve()
-    # Security check: must be inside input_scenes
-    if not str(target).startswith(str(input_path)) or not target.exists():
+    if not target.is_relative_to(input_path) or not target.is_file():
         raise HTTPException(status_code=404, detail="Scene file not found.")
     return FileResponse(target, media_type="video/mp4", headers=CORS_STREAM_HEADERS)
 
@@ -410,10 +460,10 @@ def stream_scene_video(filename: str):
 @app.api_route("/api/cleaned-scene-video/{filename}", methods=["GET", "HEAD"])
 def stream_cleaned_scene_video(filename: str):
     """Streams a cleaned scene video from output/cleaned_scenes."""
+    clean_name = sanitize_filename(filename)
     clean_path = Path("output/cleaned_scenes").resolve()
-    clean_name = Path(filename).name
     target = (clean_path / clean_name).resolve()
-    if not str(target).startswith(str(clean_path)) or not target.exists():
+    if not target.is_relative_to(clean_path) or not target.is_file():
         raise HTTPException(status_code=404, detail="Cleaned scene file not found.")
     return FileResponse(target, media_type="video/mp4", headers=CORS_STREAM_HEADERS)
 
@@ -421,21 +471,19 @@ def stream_cleaned_scene_video(filename: str):
 @app.api_route("/api/master-video", methods=["GET", "HEAD"])
 def stream_master_video():
     """Streams the rendered master MP4 inline for the studio video monitor."""
-    out_master = Path("output/MASTER_FINAL_1080p.mp4").resolve()
-    file_path = Path(JOB_STATE["output_file"]) if (JOB_STATE.get("output_file") and Path(JOB_STATE["output_file"]).is_file()) else out_master
-    if not file_path.exists():
+    master_file = find_master_output_file()
+    if not master_file or not master_file.exists():
         raise HTTPException(status_code=404, detail="No completed video export available.")
-    return FileResponse(file_path, media_type="video/mp4", headers=CORS_STREAM_HEADERS)
+    return FileResponse(master_file, media_type="video/mp4", headers=CORS_STREAM_HEADERS)
 
 
 @app.get("/api/edit-video/download")
 def download_master():
     """Downloads the rendered master MP4."""
-    out_master = Path("output/MASTER_FINAL_1080p.mp4").resolve()
-    file_path = Path(JOB_STATE["output_file"]) if (JOB_STATE.get("output_file") and Path(JOB_STATE["output_file"]).is_file()) else out_master
-    if not file_path.exists():
+    master_file = find_master_output_file()
+    if not master_file or not master_file.exists():
         raise HTTPException(status_code=404, detail="No completed video export available.")
-    return FileResponse(file_path, media_type="video/mp4", filename=file_path.name)
+    return FileResponse(master_file, media_type="video/mp4", filename=master_file.name)
 
 
 @app.get("/api/clean-scenes/download-zip")
