@@ -1,7 +1,7 @@
 {
   "name": "gemini-watermark-hider",
   "version": "1.0.0",
-  "description": "100% Client-Side AI Watermark Remover for Google Gemini & Veo Images and Videos",
+  "description": "client-side ai watermark removal for gemini and veo media",
   "author": "harik90",
   "license": "MIT",
   "repository": {
