@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { API_BASE } from '@/lib/constants';
 
 const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
@@ -67,7 +68,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
     let active = true;
     async function checkHealth() {
       try {
-        const res = await fetch('http://localhost:8000/api/health');
+        const res = await fetch(`${API_BASE}/api/health`);
         if (res.ok && active) setServerOnline(true);
       } catch {
         if (active) setServerOnline(false);
@@ -86,7 +87,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
     let active = true;
     async function checkStatus() {
       try {
-        const res = await fetch('http://localhost:8000/api/edit-video/status');
+        const res = await fetch(`${API_BASE}/api/edit-video/status`);
         if (res.ok && active) {
           const data = await res.json();
           setJobStatus(data.status);
@@ -146,7 +147,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
     }
 
     try {
-      const res = await fetch('http://localhost:8000/api/upload-scenes', {
+      const res = await fetch(`${API_BASE}/api/upload-scenes`, {
         method: 'POST',
         body: formData,
       });
@@ -188,7 +189,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
 
     // 3. Call server to delete file
     try {
-      await fetch(`http://localhost:8000/api/scene-video/${encodeURIComponent(filename)}`, {
+      await fetch(`${API_BASE}/api/scene-video/${encodeURIComponent(filename)}`, {
         method: 'DELETE',
       });
     } catch {
@@ -209,7 +210,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
     setViewMode('clip');
 
     try {
-      await fetch('http://localhost:8000/api/clear-scenes', { method: 'POST' });
+      await fetch(`${API_BASE}/api/clear-scenes`, { method: 'POST' });
       onAddToast?.('All clips cleared', 'info');
     } catch {
       // state already cleared
@@ -295,7 +296,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
     setIsProcessingModalOpen(true);
 
     try {
-      const res = await fetch('http://localhost:8000/api/edit-video', {
+      const res = await fetch(`${API_BASE}/api/edit-video`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -325,7 +326,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
   // Cancel running render
   const handleCancelProcessing = async () => {
     try {
-      await fetch('http://localhost:8000/api/edit-video/cancel', { method: 'POST' });
+      await fetch(`${API_BASE}/api/edit-video/cancel`, { method: 'POST' });
     } catch {}
     setJobStatus('idle');
     setJobProgress(0);
@@ -339,10 +340,10 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
 
   const currentVideoSrc = useMemo(() => {
     if (viewMode === 'master' && masterReady) {
-      return 'http://localhost:8000/api/master-video';
+      return `${API_BASE}/api/master-video`;
     }
     if (activeScene && activeScene.filename) {
-      return `http://localhost:8000/api/scene-video/${encodeURIComponent(activeScene.filename)}`;
+      return `${API_BASE}/api/scene-video/${encodeURIComponent(activeScene.filename)}`;
     }
     return '';
   }, [viewMode, masterReady, activeScene]);
@@ -516,7 +517,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
 
           {masterReady && (
             <a
-              href="http://localhost:8000/api/edit-video/download"
+              href={`${API_BASE}/api/edit-video/download`}
               className="editor-btn btn-download-gold"
               download
               title="Download Master Clean Video"
@@ -570,7 +571,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
                 <strong>Local Video Studio Engine Offline</strong>
                 <span className="daemon-checking-pill">
                   <span className="live-dot" />
-                  <span>Polling localhost:8000</span>
+                  <span>Polling {API_BASE.replace(/^https?:\/\//, '')}</span>
                 </span>
               </div>
               <p className="daemon-warning-desc">
@@ -1160,7 +1161,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
                   </button>
 
                   <a
-                    href="http://localhost:8000/api/edit-video/download"
+                    href={`${API_BASE}/api/edit-video/download`}
                     className="btn btn-primary"
                     download
                     onClick={() => setIsProcessingModalOpen(false)}
