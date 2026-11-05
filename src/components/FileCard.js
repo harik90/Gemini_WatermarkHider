@@ -166,7 +166,14 @@ export default function FileCard({ file, index, onRemove, onRetry, onPreview, on
           <span className="file-card-status">
             {isQueued && <span style={{ color: 'var(--text-tertiary)' }}>Queued</span>}
             {isProcessing && <span style={{ color: 'var(--accent-text)' }}>Processing…</span>}
-            {isDone && <span style={{ color: 'var(--success-text)' }}>✓ Clean</span>}
+            {isDone && (
+              <span style={{ color: 'var(--success-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Clean
+              </span>
+            )}
             {isReview && <span style={{ color: 'var(--warning-text)', cursor: 'pointer' }} onClick={onAdjust ? () => onAdjust(file) : undefined}>Review</span>}
             {isFailed && (
               <button className="btn btn-ghost" style={{ height: 'auto', padding: '0', fontSize: 'var(--text-xs)', color: 'var(--error-text)', fontWeight: 600 }} onClick={onRetry}>
