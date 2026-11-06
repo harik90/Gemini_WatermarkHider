@@ -21,9 +21,9 @@ class VideoPipelineConfig:
     enable_watermark_removal: bool = True
     watermark_x_pct: Tuple[float, float] = (0.83, 0.95)
     watermark_y_pct: Tuple[float, float] = (0.72, 0.92)
-    inpaint_method: str = "ns"  # 'ns' (Navier-Stokes PDE) | 'telea' | 'delogo'
+    inpaint_method: str = "telea"  # 'telea' (Fast Marching PDE) | 'ns' | 'delogo'
     inpaint_radius: int = 2
-    astroid_power: float = 0.67
+    astroid_power: float = 0.72
     astroid_dilation: int = 3
     blend_texture: bool = True
 

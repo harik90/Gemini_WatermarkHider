@@ -88,7 +88,7 @@ class EditVideoRequest(BaseModel):
     input_dir: str = "input_scenes"
     output_filename: str = "MASTER_FINAL_1080p.mp4"
     resolution: str = "1080p"
-    inpaint_method: str = "ns"
+    inpaint_method: str = "telea"
     enable_watermark_removal: bool = True
     enable_color_grade: bool = True
     crf: int = 16

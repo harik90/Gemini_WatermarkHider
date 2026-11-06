@@ -17,7 +17,7 @@ import numpy as np
 
 from video_pipeline.config import VideoPipelineConfig
 from video_pipeline.scene_sorter import scan_and_sort_scenes, probe_video_stream
-from video_pipeline.watermark_remover import AstroidWatermarkRemover
+from video_pipeline.watermark_remover import AstroidWatermarkRemover, detect_video_watermark
 from video_pipeline.color_grader import get_color_grade_filtergraph, get_upscale_filter
 from video_pipeline.audio_sync import (
     build_video_concat_filtergraph,
@@ -205,7 +205,19 @@ class VideoEditorPipeline:
         ])
         subprocess.run(audio_cmd, check=True)
 
-        # 2. Setup OpenCV Astroid Inpainter
+        # 2. Setup OpenCV Astroid Inpainter with multi-frame temporal detection
+        det_cx, det_cy = None, None
+        det_r = None
+        if self.config.enable_watermark_removal and scene_probes:
+            try:
+                (det_pos, found_r, score, (orig_w, orig_h)) = detect_video_watermark(scene_probes[0]["path"])
+                if score > 50.0 and orig_w > 0 and orig_h > 0:
+                    det_cx = int(round(det_pos[0] * target_w / orig_w))
+                    det_cy = int(round(det_pos[1] * target_h / orig_h))
+                    det_r = max(10, int(round(found_r * min(target_w, target_h) / min(orig_w, orig_h))))
+            except Exception:
+                pass
+
         inpainter = AstroidWatermarkRemover(
             x_pct=self.config.watermark_x_pct,
             y_pct=self.config.watermark_y_pct,
@@ -214,6 +226,9 @@ class VideoEditorPipeline:
             astroid_power=self.config.astroid_power,
             dilation=self.config.astroid_dilation,
             blend_texture=self.config.blend_texture,
+            center_x=det_cx,
+            center_y=det_cy,
+            star_radius=det_r,
         )
 
         # 3. Setup Video Decoder Pipe (from video concat filtergraph to raw BGR frames)
@@ -407,6 +422,18 @@ class VideoEditorPipeline:
         duration = probe["duration"]
         has_audio = probe["has_audio"]
 
+        det_cx, det_cy = None, None
+        det_r = None
+        if self.config.enable_watermark_removal:
+            try:
+                (det_pos, found_r, score, (orig_w, orig_h)) = detect_video_watermark(input_scene_path)
+                if score > 50.0 and orig_w > 0 and orig_h > 0:
+                    det_cx = int(round(det_pos[0] * w / orig_w))
+                    det_cy = int(round(det_pos[1] * h / orig_h))
+                    det_r = max(10, int(round(found_r * min(w, h) / min(orig_w, orig_h))))
+            except Exception:
+                pass
+
         inpainter = AstroidWatermarkRemover(
             x_pct=self.config.watermark_x_pct,
             y_pct=self.config.watermark_y_pct,
@@ -415,6 +442,9 @@ class VideoEditorPipeline:
             astroid_power=self.config.astroid_power,
             dilation=self.config.astroid_dilation,
             blend_texture=self.config.blend_texture,
+            center_x=det_cx,
+            center_y=det_cy,
+            star_radius=det_r,
         )
 
         decoder_cmd = [

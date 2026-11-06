@@ -305,7 +305,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
           output_filename: 'MASTER_FINAL_1080p.mp4',
           resolution: '1080p',
           enable_watermark_removal: true,
-          inpaint_method: 'ns',
+          inpaint_method: 'telea',
           enable_color_grade: true,
           crf: 16,
           preset: 'fast',
