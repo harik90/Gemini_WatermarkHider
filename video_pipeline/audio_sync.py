@@ -25,7 +25,7 @@ def build_video_concat_filtergraph(
         v_filter = (
             f"{v_in}"
             f"fps=fps={target_fps}:round=near,"
-            f"scale={target_width}:{target_height}:flags=lanczos:force_original_aspect_ratio=decrease,"
+            f"scale={target_width}:{target_height}:flags=bicubic:force_original_aspect_ratio=decrease,"
             f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,"
             f"setpts=PTS-STARTPTS"
             f"{v_out}"
@@ -101,7 +101,7 @@ def build_unified_av_concat_filtergraph(
         v_filter = (
             f"{v_in}"
             f"fps=fps={target_fps}:round=near,"
-            f"scale={target_width}:{target_height}:flags=lanczos:force_original_aspect_ratio=decrease,"
+            f"scale={target_width}:{target_height}:flags=bicubic:force_original_aspect_ratio=decrease,"
             f"pad={target_width}:{target_height}:(ow-iw)/2:(oh-ih)/2,"
             f"setpts=PTS-STARTPTS"
             f"{v_out}"

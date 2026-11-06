@@ -308,7 +308,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
           inpaint_method: 'telea',
           enable_color_grade: true,
           crf: 16,
-          preset: 'fast',
+          preset: 'veryfast',
           selected_scenes: scenes.map((s) => s.filename),
         }),
       });

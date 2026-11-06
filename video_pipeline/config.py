@@ -42,7 +42,7 @@ class VideoPipelineConfig:
     resolution: str = "1080p"  # '1080p' (1920x1080) or '4k' (3840x2160)
     video_codec: str = "libx264"  # 'libx264' or 'libx265'
     crf: int = 16  # Master visually lossless quality
-    preset: str = "fast"  # Fast high-throughput encoding (120+ FPS)
+    preset: str = "veryfast"  # High-throughput encoding (140+ FPS)
     pixel_format: str = "yuv420p"  # Universal player compatibility
     fps_mode: str = "cfr"
     target_fps: Optional[float] = None  # None = infer from clips, or set 24/30/60

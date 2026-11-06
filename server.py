@@ -92,7 +92,7 @@ class EditVideoRequest(BaseModel):
     enable_watermark_removal: bool = True
     enable_color_grade: bool = True
     crf: int = 16
-    preset: str = "fast"
+    preset: str = "veryfast"
     fps: Optional[float] = None
     selected_scenes: Optional[List[str]] = None
 

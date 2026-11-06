@@ -42,8 +42,8 @@ def get_upscale_filter(target_resolution: str = "1080p") -> str:
     ensuring 16:9 aspect ratio and even dimensions.
     """
     if target_resolution.lower() == "4k":
-        # 3840x2160 with Lanczos 3-lobe filtering
-        return "scale=3840:2160:flags=lanczos:force_original_aspect_ratio=decrease,pad=3840:2160:(ow-iw)/2:(oh-ih)/2"
+        # 3840x2160 with Bicubic filtering
+        return "scale=3840:2160:flags=bicubic:force_original_aspect_ratio=decrease,pad=3840:2160:(ow-iw)/2:(oh-ih)/2"
     else:
         # 1920x1080 master
-        return "scale=1920:1080:flags=lanczos:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
+        return "scale=1920:1080:flags=bicubic:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
