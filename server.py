@@ -347,6 +347,21 @@ def cancel_edit_video():
     return {"success": True, "message": "Cancelled"}
 
 
+@app.post("/api/edit-video/reset")
+def reset_edit_video():
+    """Resets the job status to idle ready for the next render."""
+    global JOB_STATE, CANCEL_EVENT
+    CANCEL_EVENT.clear()
+    JOB_STATE = {
+        "status": "idle",
+        "progress": 0.0,
+        "message": "",
+        "output_file": None,
+        "error": None,
+    }
+    return {"success": True, "message": "Job state reset to idle"}
+
+
 def run_batch_scenes_worker(config: VideoPipelineConfig):
     global JOB_STATE
     try:
