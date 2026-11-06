@@ -11,6 +11,7 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
   const [selectedSceneIndex, setSelectedSceneIndex] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
+  const [isBinDragOver, setIsBinDragOver] = useState(false);
   const [serverOnline, setServerOnline] = useState(false);
   const [showSetupGuide, setShowSetupGuide] = useState(false);
   const [copiedCommand, setCopiedCommand] = useState('');
@@ -791,14 +792,28 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
 
                 <button
                   type="button"
-                  className="add-more-clips-btn"
+                  className={`add-more-clips-btn ${isBinDragOver ? 'drag-over' : ''}`}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+                      e.preventDefault();
+                      setIsBinDragOver(true);
+                    }
+                  }}
+                  onDragLeave={() => setIsBinDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsBinDragOver(false);
+                    if (e.dataTransfer.files?.length) {
+                      handleUploadFiles(e.dataTransfer.files);
+                    }
+                  }}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
-                  <span>Add More Clips</span>
+                  <span>{isBinDragOver ? 'Drop Video Files to Append' : 'Add More Clips (or drop files)'}</span>
                 </button>
               </>
             )}
@@ -818,6 +833,11 @@ export default function EditVideoPanel({ onAddToast, onSelectMode }) {
                   loop={isLooping}
                   onTimeUpdate={handleTimeUpdate}
                   onLoadedMetadata={handleLoadedMetadata}
+                  onLoadedData={() => {
+                    if (isPlaying && videoRef.current && videoRef.current.paused) {
+                      videoRef.current.play().catch(() => {});
+                    }
+                  }}
                   onError={(e) => console.warn('Stream preview note:', e)}
                   onDoubleClick={handleToggleFullscreen}
                   onEnded={() => {

@@ -3396,6 +3396,13 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
   background: rgba(245, 158, 11, 0.06);
 }
 
+.add-more-clips-btn.drag-over {
+  border-color: var(--accent);
+  color: #fff;
+  background: rgba(245, 158, 11, 0.12);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.2);
+}
+
 /* ── Watermark Removal Modal Popup ── */
 .watermark-modal-backdrop {
   position: fixed;
