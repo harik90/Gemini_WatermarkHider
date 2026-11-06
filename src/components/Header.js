@@ -5,22 +5,19 @@ import { useTheme } from '@/hooks/useTheme';
 
 export default function Header({ onSelectMode, currentMode = 'images' }) {
   const { theme, toggle } = useTheme();
-  const [stars, setStars] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('gh_stars_harik90');
-        if (cached != null) {
-          const num = parseInt(cached, 10);
-          if (!isNaN(num)) return num;
-        }
-      } catch {}
-    }
-    return 1;
-  });
+  const [stars, setStars] = useState(1);
 
   // Fetch real-time GitHub stars with fallback and polling
   useEffect(() => {
     let isMounted = true;
+
+    try {
+      const cached = localStorage.getItem('gh_stars_harik90');
+      if (cached != null) {
+        const num = parseInt(cached, 10);
+        if (!isNaN(num) && isMounted) setStars(num);
+      }
+    } catch {}
 
     async function fetchStars() {
       try {
