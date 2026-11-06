@@ -45,7 +45,6 @@ __pycache__/
 *.npy
 input_scenes/
 output/
-test_scenes_backup/
 
 # Root debug artifacts & scratch calibration
 /*.png
