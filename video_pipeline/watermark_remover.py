@@ -20,13 +20,16 @@ class AstroidWatermarkRemover:
 
     def __init__(
         self,
-        x_pct: Tuple[float, float] = (0.83, 0.95),
-        y_pct: Tuple[float, float] = (0.72, 0.92),
+        x_pct: Optional[Tuple[float, float]] = None,
+        y_pct: Optional[Tuple[float, float]] = None,
         method: str = "ns",
-        radius: int = 2,
+        radius: int = 3,
         astroid_power: float = 0.67,
-        dilation: int = 3,
-        blend_texture: bool = True
+        dilation: int = 4,
+        blend_texture: bool = True,
+        center_x: Optional[int] = None,
+        center_y: Optional[int] = None,
+        star_radius: Optional[int] = None,
     ):
         self.x_pct = x_pct
         self.y_pct = y_pct
@@ -35,6 +38,9 @@ class AstroidWatermarkRemover:
         self.astroid_power = astroid_power
         self.dilation = dilation
         self.blend_texture = blend_texture
+        self.center_x = center_x
+        self.center_y = center_y
+        self.star_radius = star_radius
 
         self._cached_dims = None
         self._cached_roi = None
@@ -43,65 +49,133 @@ class AstroidWatermarkRemover:
 
     def calculate_roi(self, width: int, height: int) -> Tuple[int, int, int, int]:
         """Calculates pixel coordinates (x1, y1, x2, y2) constrained to even dimensions."""
-        x1 = max(0, min(width - 4, int(round(width * self.x_pct[0]))))
-        x2 = max(x1 + 4, min(width, int(round(width * self.x_pct[1]))))
-        y1 = max(0, min(height - 4, int(round(height * self.y_pct[0]))))
-        y2 = max(y1 + 4, min(height, int(round(height * self.y_pct[1]))))
+        if self._cached_roi and self._cached_dims == (width, height):
+            return self._cached_roi
+
+        is_portrait = height > width
+        if self.center_x is not None and self.center_y is not None:
+            cx1 = self.center_x
+            cy1 = self.center_y
+            r1 = self.star_radius or max(10, int(round(min(width, height) * 0.038)))
+        elif is_portrait:
+            cx1 = int(round(width * 0.843))
+            cy1 = int(round(height * 0.778))
+            r1 = max(10, int(round(min(width, height) * 0.038)))
+        else:
+            cx1 = int(round(width * (1740.0 / 1920.0)))
+            cy1 = int(round(height * (900.0 / 1080.0)))
+            r1 = max(12, int(round(width * (38.0 / 1920.0))))
+
+        r_box = int(r1 * 2.2)
+        x1 = max(0, cx1 - r_box)
+        x2 = min(width, cx1 + r_box)
+        y1 = max(0, cy1 - r_box)
+        y2 = min(height, cy1 + r_box)
 
         # Even dimensions for video codecs
         if (x2 - x1) % 2 != 0:
-            x2 = min(width, x2 + 1)
+            x2 = min(width, x2 + 1) if x2 < width else x2
+            if (x2 - x1) % 2 != 0 and x1 > 0:
+                x1 -= 1
         if (y2 - y1) % 2 != 0:
-            y2 = min(height, y2 + 1)
+            y2 = min(height, y2 + 1) if y2 < height else y2
+            if (y2 - y1) % 2 != 0 and y1 > 0:
+                y1 -= 1
 
         return (x1, y1, x2, y2)
 
     def _prepare_masks(self, w: int, h: int):
         """Precomputes resolution-scaled dual-star astroid masks within the corner ROI patch."""
-        x1, y1, x2, y2 = self.calculate_roi(w, h)
+        is_portrait = h > w
+
+        # 1. Primary Gemini / Veo star coordinates
+        if self.center_x is not None and self.center_y is not None:
+            cx1 = self.center_x
+            cy1 = self.center_y
+            r1 = self.star_radius or max(10, int(round(min(w, h) * 0.038)))
+        elif is_portrait:
+            # Calibrated Google Veo / Gemini 9:16 portrait coordinates
+            cx1 = int(round(w * 0.843))
+            cy1 = int(round(h * 0.778))
+            r1 = max(10, int(round(min(w, h) * 0.038)))
+        else:
+            # Calibrated Google Veo / Gemini 16:9 widescreen coordinates
+            cx1 = int(round(w * (1740.0 / 1920.0)))
+            cy1 = int(round(h * (900.0 / 1080.0)))
+            r1 = max(12, int(round(w * (38.0 / 1920.0))))
+
+        # 2. Secondary Veo dual-star coordinates
+        if is_portrait:
+            cx2 = int(round(cx1 - r1 * 2.2))
+            cy2 = int(round(cy1 - r1 * 2.0))
+            r2 = max(4, int(round(r1 * 0.45)))
+        else:
+            cx2 = int(round(w * (1648.0 / 1920.0)))
+            cy2 = int(round(h * (810.0 / 1080.0)))
+            r2 = max(4, int(round(w * (14.0 / 1920.0))))
+
+        # 3. Dynamic ROI calculation enclosing all stars with safety margin
+        min_x = min(cx1 - r1, cx2 - r2) - 18
+        max_x = max(cx1 + r1, cx2 + r2) + 18
+        min_y = min(cy1 - r1, cy2 - r2) - 18
+        max_y = max(cy1 + r1, cy2 + r2) + 18
+
+        x1 = max(0, min_x)
+        x2 = min(w, max_x)
+        y1 = max(0, min_y)
+        y2 = min(h, max_y)
+
+        # Ensure even dimensions for codecs
+        if (x2 - x1) % 2 != 0:
+            if x2 < w:
+                x2 += 1
+            elif x1 > 0:
+                x1 -= 1
+        if (y2 - y1) % 2 != 0:
+            if y2 < h:
+                y2 += 1
+            elif y1 > 0:
+                y1 -= 1
+
         pw = x2 - x1
         ph = y2 - y1
         patch_mask = np.zeros((ph, pw), dtype=np.uint8)
 
-        # 1. Primary Gemini / Veo star (cx=1740, cy=900 on 1080p, r=38)
-        cx1 = int(round(w * (1740.0 / 1920.0))) - x1
-        cy1 = int(round(h * (900.0 / 1080.0))) - y1
-        r1 = max(8, int(round(w * (38.0 / 1920.0))))
-        pad1 = max(4, int(round(r1 * 0.2)))
-
-        x1_min = max(0, cx1 - r1 - pad1)
-        x1_max = min(pw, cx1 + r1 + pad1 + 1)
-        y1_min = max(0, cy1 - r1 - pad1)
-        y1_max = min(ph, cy1 + r1 + pad1 + 1)
+        # Primary star in patch space
+        pcx1 = cx1 - x1
+        pcy1 = cy1 - y1
+        pad1 = max(4, int(round(r1 * 0.25)))
+        x1_min = max(0, pcx1 - r1 - pad1)
+        x1_max = min(pw, pcx1 + r1 + pad1 + 1)
+        y1_min = max(0, pcy1 - r1 - pad1)
+        y1_max = min(ph, pcy1 + r1 + pad1 + 1)
 
         y_g1, x_g1 = np.ogrid[y1_min:y1_max, x1_min:x1_max]
-        d1 = (np.abs(x_g1 - cx1) / float(r1)) ** self.astroid_power + (np.abs(y_g1 - cy1) / float(r1)) ** self.astroid_power
+        d1 = (np.abs(x_g1 - pcx1) / float(r1)) ** self.astroid_power + (np.abs(y_g1 - pcy1) / float(r1)) ** self.astroid_power
         ast1 = ((d1 <= 1.05).astype(np.uint8)) * 255
         dil_size = max(3, self.dilation if self.dilation % 2 == 1 else self.dilation + 1)
         ast1_dil = cv2.dilate(ast1, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (dil_size, dil_size)))
         patch_mask[y1_min:y1_max, x1_min:x1_max] = np.maximum(patch_mask[y1_min:y1_max, x1_min:x1_max], ast1_dil)
 
-        # 2. Secondary Veo dual-star (cx=1648, cy=810 on 1080p, r=14)
-        cx2 = int(round(w * (1648.0 / 1920.0))) - x1
-        cy2 = int(round(h * (810.0 / 1080.0))) - y1
-        r2 = max(4, int(round(w * (14.0 / 1920.0))))
-        pad2 = max(3, int(round(r2 * 0.25)))
+        # Secondary star in patch space
+        pcx2 = cx2 - x1
+        pcy2 = cy2 - y1
+        if 0 <= pcx2 < pw and 0 <= pcy2 < ph:
+            pad2 = max(3, int(round(r2 * 0.3)))
+            x2_min = max(0, pcx2 - r2 - pad2)
+            x2_max = min(pw, pcx2 + r2 + pad2 + 1)
+            y2_min = max(0, pcy2 - r2 - pad2)
+            y2_max = min(ph, pcy2 + r2 + pad2 + 1)
 
-        x2_min = max(0, cx2 - r2 - pad2)
-        x2_max = min(pw, cx2 + r2 + pad2 + 1)
-        y2_min = max(0, cy2 - r2 - pad2)
-        y2_max = min(ph, cy2 + r2 + pad2 + 1)
-
-        y_g2, x_g2 = np.ogrid[y2_min:y2_max, x2_min:x2_max]
-        d2 = (np.abs(x_g2 - cx2) / float(r2)) ** self.astroid_power + (np.abs(y_g2 - cy2) / float(r2)) ** self.astroid_power
-        ast2 = ((d2 <= 1.05).astype(np.uint8)) * 255
-        ast2_dil = cv2.dilate(ast2, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (dil_size, dil_size)))
-        patch_mask[y2_min:y2_max, x2_min:x2_max] = np.maximum(patch_mask[y2_min:y2_max, x2_min:x2_max], ast2_dil)
+            y_g2, x_g2 = np.ogrid[y2_min:y2_max, x2_min:x2_max]
+            d2 = (np.abs(x_g2 - pcx2) / float(r2)) ** self.astroid_power + (np.abs(y_g2 - pcy2) / float(r2)) ** self.astroid_power
+            ast2 = ((d2 <= 1.05).astype(np.uint8)) * 255
+            ast2_dil = cv2.dilate(ast2, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (dil_size, dil_size)))
+            patch_mask[y2_min:y2_max, x2_min:x2_max] = np.maximum(patch_mask[y2_min:y2_max, x2_min:x2_max], ast2_dil)
 
         self._cached_dims = (w, h)
         self._cached_roi = (x1, y1, x2, y2)
         self._cached_patch_mask = patch_mask
-        # Continuous Gaussian feather mask for seamless pixel-to-pixel blending
         soft = cv2.GaussianBlur(patch_mask.astype(np.float32) / 255.0, (5, 5), 1.2)
         self._cached_feather_mask = np.clip(soft * 1.15, 0.0, 1.0)[:, :, np.newaxis]
 
@@ -133,11 +207,22 @@ class AstroidWatermarkRemover:
         cls,
         width: int,
         height: int,
-        x_pct: Tuple[float, float] = (0.83, 0.95),
-        y_pct: Tuple[float, float] = (0.72, 0.92),
+        x_pct: Optional[Tuple[float, float]] = None,
+        y_pct: Optional[Tuple[float, float]] = None,
         band: int = 2
     ) -> str:
-        """Generates FFmpeg native delogo filter string."""
+        """Generates FFmpeg native delogo filter string adapting to aspect ratio."""
+        is_default_landscape = (x_pct == (0.83, 0.95) and y_pct == (0.72, 0.92))
+        if x_pct is None or y_pct is None or (height > width and is_default_landscape):
+            if height > width:
+                default_x = (0.76, 0.93)
+                default_y = (0.70, 0.86)
+            else:
+                default_x = (0.83, 0.95)
+                default_y = (0.72, 0.92)
+            x_pct = default_x if (x_pct is None or is_default_landscape) else x_pct
+            y_pct = default_y if (y_pct is None or is_default_landscape) else y_pct
+
         x1 = int(round(width * x_pct[0]))
         x2 = int(round(width * x_pct[1]))
         y1 = int(round(height * y_pct[0]))

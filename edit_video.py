@@ -71,6 +71,12 @@ def main():
         help="Disable the 3D Animated Movie luxury color grading pass"
     )
     parser.add_argument(
+        "--scenes",
+        nargs="+",
+        default=None,
+        help="Explicit list of scene filenames to render in order"
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Scan and validate scene ordering without rendering output"
@@ -98,6 +104,7 @@ def main():
         crf=args.crf,
         preset=args.preset,
         target_fps=args.fps,
+        selected_scenes=args.scenes,
         enable_color_grade=not args.no_color_grade,
     )
 

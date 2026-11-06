@@ -84,11 +84,24 @@ class VideoEditorPipeline:
         total_duration = sum(p["duration"] for p in scene_probes)
         target_fps = self.config.target_fps or scene_probes[0]["fps"]
 
-        # Determine target resolution
+        # Determine target resolution adapting to scene orientation (portrait, square, landscape)
+        is_portrait = scene_probes[0]["height"] > scene_probes[0]["width"]
+        is_square = scene_probes[0]["height"] == scene_probes[0]["width"]
+
         if self.config.resolution.lower() == "4k":
-            target_w, target_h = 3840, 2160
+            if is_portrait:
+                target_w, target_h = 2160, 3840
+            elif is_square:
+                target_w, target_h = 2160, 2160
+            else:
+                target_w, target_h = 3840, 2160
         else:
-            target_w, target_h = 1920, 1080
+            if is_portrait:
+                target_w, target_h = 1080, 1920
+            elif is_square:
+                target_w, target_h = 1080, 1080
+            else:
+                target_w, target_h = 1920, 1080
 
         emit_progress(
             0.10,
