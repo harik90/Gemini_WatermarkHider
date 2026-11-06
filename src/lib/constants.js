@@ -7,7 +7,6 @@ export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:80
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export const DEFAULT_AUTHOR = 'Ghost';
-export const DEFAULT_INPUT_PLACEHOLDER = 'John Doe';
 
 export const FILE_STATUS = {
   QUEUED: 'queued',
