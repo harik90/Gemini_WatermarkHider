@@ -11,15 +11,15 @@ export default function Header({ onSelectMode, currentMode = 'images' }) {
   useEffect(() => {
     let isMounted = true;
 
-    try {
-      const cached = localStorage.getItem('gh_stars_harik90');
-      if (cached != null) {
-        const num = parseInt(cached, 10);
-        if (!isNaN(num) && isMounted) setStars(num);
-      }
-    } catch {}
-
     async function fetchStars() {
+      try {
+        const cached = localStorage.getItem('gh_stars_harik90');
+        if (cached != null) {
+          const num = parseInt(cached, 10);
+          if (!isNaN(num) && isMounted) setStars(num);
+        }
+      } catch {}
+
       try {
         const res = await fetch(`https://api.github.com/repos/harik90/Gemini_WatermarkHider?_t=${Date.now()}`, {
           cache: 'no-store',
