@@ -107,9 +107,9 @@ export function createVideoWatermarkEngine(patchW, patchH, relX, relY, logoSize,
   const cy1 = relY + logoSize * 0.50;
   const r1 = logoSize * 0.46;
 
-  const cx2 = cx1 + r1 * 1.02;
-  const cy2 = cy1 + r1 * 0.65;
-  const r2 = isDualStar ? r1 * 0.42 : 0;
+  const cx2 = cx1 - r1 * 1.05;
+  const cy2 = cy1 - r1 * 0.45;
+  const r2 = isDualStar ? r1 * 0.45 : 0;
 
   const isPureInpaint = mode === 'inpaint';
 
@@ -425,16 +425,16 @@ export async function processVideo(file, onProgress, onComplete, onError, signal
       const cx1 = watermarkX + logoSize * 0.50;
       const cy1 = watermarkY + logoSize * 0.50;
       const r1 = logoSize * 0.46;
-      const cx2 = Math.round(cx1 + r1 * 1.02);
-      const cy2 = Math.round(cy1 + r1 * 0.65);
-      if (cx2 < width - 4 && cy2 < height - 4) {
+      const cx2 = Math.round(cx1 - r1 * 1.05);
+      const cy2 = Math.round(cy1 - r1 * 0.45);
+      if (cx2 >= 4 && cy2 >= 4) {
         const patchData = ctx.getImageData(cx2 - 2, cy2 - 2, 5, 5).data;
         let sSum = 0;
         for (let i = 0; i < patchData.length; i += 4) {
           sSum += 0.299 * patchData[i] + 0.587 * patchData[i + 1] + 0.114 * patchData[i + 2];
         }
         const star2Luma = sSum / (patchData.length / 4);
-        const bgData = ctx.getImageData(Math.min(width - 2, cx2 + 10), cy2, 1, 1).data;
+        const bgData = ctx.getImageData(Math.max(2, cx2 - 12), cy2, 1, 1).data;
         const bgLuma = 0.299 * bgData[0] + 0.587 * bgData[1] + 0.114 * bgData[2];
         if (star2Luma - bgLuma > 5.0) {
           isDualStar = true;
@@ -443,15 +443,16 @@ export async function processVideo(file, onProgress, onComplete, onError, signal
     }
     detection.isDualStar = isDualStar;
 
-    // Pad region by 14px to capture true surrounding background for clean boundary inpainting
-    const pad = 14;
-    const patchX = Math.max(0, Math.floor(watermarkX - pad));
+    // Pad region to capture true surrounding background for clean boundary inpainting
+    const pad = 16;
+    const minX = isDualStar ? Math.min(watermarkX, watermarkX - logoSize * 0.65) : watermarkX;
+    const patchX = Math.max(0, Math.floor(minX - pad));
     const patchY = Math.max(0, Math.floor(watermarkY - pad));
     const patchW = isDualStar
-      ? Math.min(width - patchX, Math.ceil(logoSize * 1.68 + pad * 2))
+      ? Math.min(width - patchX, Math.ceil(logoSize * 1.85 + pad * 2))
       : Math.min(width - patchX, Math.ceil(logoSize + pad * 2));
     const patchH = isDualStar
-      ? Math.min(height - patchY, Math.ceil(logoSize * 1.30 + pad * 2))
+      ? Math.min(height - patchY, Math.ceil(logoSize * 1.35 + pad * 2))
       : Math.min(height - patchY, Math.ceil(logoSize + pad * 2));
     const relX = watermarkX - patchX;
     const relY = watermarkY - patchY;

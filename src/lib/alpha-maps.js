@@ -114,7 +114,7 @@ const WATERMARK_VARIANTS = {
     name: 'Veo 1080×1920 Portrait',
     logoSize: 64,
     positions: [
-      { x: Math.round(1080 * 0.843) - 32, y: Math.round(1920 * 0.778) - 32, label: 'Bottom-right' },
+      { x: Math.round(1080 * 0.8311) - 32, y: Math.round(1920 * 0.7609) - 32, label: 'Bottom-right' },
     ],
     outputWidth: 1080,
     outputHeight: 1920,
@@ -123,7 +123,7 @@ const WATERMARK_VARIANTS = {
     name: 'Veo 720×1280 Portrait',
     logoSize: 48,
     positions: [
-      { x: Math.round(720 * 0.843) - 24, y: Math.round(1280 * 0.778) - 24, label: 'Bottom-right' },
+      { x: Math.round(720 * 0.8311) - 24, y: Math.round(1280 * 0.7609) - 24, label: 'Bottom-right' },
     ],
     outputWidth: 720,
     outputHeight: 1280,
@@ -213,8 +213,8 @@ export function getDefaultPosition(width, height, logoSize) {
   }
   // For 9:16 or portrait Gemini / Veo video aspect ratio
   if (height > width) {
-    const cx = Math.round(width * 0.843);
-    const cy = Math.round(height * 0.778);
+    const cx = Math.round(width * 0.8311);
+    const cy = Math.round(height * 0.7609);
     return {
       x: cx - Math.round(logoSize / 2),
       y: cy - Math.round(logoSize / 2),

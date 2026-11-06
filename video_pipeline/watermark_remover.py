@@ -56,17 +56,19 @@ class AstroidWatermarkRemover:
         if self.center_x is not None and self.center_y is not None:
             cx1 = self.center_x
             cy1 = self.center_y
-            r1 = self.star_radius or max(10, int(round(min(width, height) * 0.038)))
+            r1 = self.star_radius or max(14, int(round(min(width, height) * (0.045 if is_portrait else 0.022))))
         elif is_portrait:
-            cx1 = int(round(width * 0.843))
-            cy1 = int(round(height * 0.778))
-            r1 = max(10, int(round(min(width, height) * 0.038)))
+            # Calibrated Google Veo / Gemini 9:16 portrait coordinates
+            cx1 = int(round(width * 0.8311))
+            cy1 = int(round(height * 0.7609))
+            r1 = max(14, int(round(min(width, height) * 0.045)))
         else:
+            # Calibrated Google Veo / Gemini 16:9 widescreen coordinates
             cx1 = int(round(width * (1740.0 / 1920.0)))
             cy1 = int(round(height * (900.0 / 1080.0)))
-            r1 = max(12, int(round(width * (38.0 / 1920.0))))
+            r1 = max(14, int(round(width * (38.0 / 1920.0))))
 
-        r_box = int(r1 * 2.2)
+        r_box = int(r1 * 2.5)
         x1 = max(0, cx1 - r_box)
         x2 = min(width, cx1 + r_box)
         y1 = max(0, cy1 - r_box)
@@ -84,7 +86,7 @@ class AstroidWatermarkRemover:
 
         return (x1, y1, x2, y2)
 
-    def _prepare_masks(self, w: int, h: int):
+    def _prepare_masks(self, w: int, h: int, sample_frame: Optional[np.ndarray] = None):
         """Precomputes resolution-scaled dual-star astroid masks within the corner ROI patch."""
         is_portrait = h > w
 
@@ -92,23 +94,49 @@ class AstroidWatermarkRemover:
         if self.center_x is not None and self.center_y is not None:
             cx1 = self.center_x
             cy1 = self.center_y
-            r1 = self.star_radius or max(10, int(round(min(w, h) * 0.038)))
+            r1 = self.star_radius or max(12, int(round(min(w, h) * (0.030 if is_portrait else 0.020))))
         elif is_portrait:
             # Calibrated Google Veo / Gemini 9:16 portrait coordinates
-            cx1 = int(round(w * 0.843))
-            cy1 = int(round(h * 0.778))
-            r1 = max(10, int(round(min(w, h) * 0.038)))
+            cx1 = int(round(w * 0.8311))
+            cy1 = int(round(h * 0.7609))
+            r1 = max(12, int(round(min(w, h) * 0.030)))
         else:
             # Calibrated Google Veo / Gemini 16:9 widescreen coordinates
             cx1 = int(round(w * (1740.0 / 1920.0)))
             cy1 = int(round(h * (900.0 / 1080.0)))
-            r1 = max(12, int(round(w * (38.0 / 1920.0))))
+            r1 = max(12, int(round(w * (36.0 / 1920.0))))
+
+        # Dynamic sub-pixel auto-refinement using decoded sample frame
+        if sample_frame is not None and self.center_x is None:
+            try:
+                win_pad = int(r1 * 1.3)
+                x1_win = max(0, cx1 - win_pad)
+                x2_win = min(w, cx1 + win_pad)
+                y1_win = max(0, cy1 - win_pad)
+                y2_win = min(h, cy1 + win_pad)
+
+                roi = sample_frame[y1_win:y2_win, x1_win:x2_win]
+                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+                hp = gray.astype(np.float32) - cv2.boxFilter(gray.astype(np.float32), -1, (11, 11))
+
+                rad = r1
+                y_g, x_g = np.ogrid[-rad:rad+1, -rad:rad+1]
+                d = (np.abs(x_g) / float(rad)) ** self.astroid_power + (np.abs(y_g) / float(rad)) ** self.astroid_power
+                ast = ((d <= 1.05).astype(np.float32)) - 0.2
+
+                res = cv2.matchTemplate(hp, ast, cv2.TM_CCORR)
+                minv, maxv, minl, maxl = cv2.minMaxLoc(res)
+                if maxv > 100.0:
+                    cx1 = x1_win + maxl[0] + rad
+                    cy1 = y1_win + maxl[1] + rad
+            except Exception:
+                pass
 
         # 2. Secondary Veo dual-star coordinates
         if is_portrait:
-            cx2 = int(round(cx1 - r1 * 2.2))
-            cy2 = int(round(cy1 - r1 * 2.0))
-            r2 = max(4, int(round(r1 * 0.45)))
+            cx2 = int(round(cx1 - w * 0.0544))
+            cy2 = int(round(cy1 - h * 0.0083))
+            r2 = max(6, int(round(r1 * 0.52)))
         else:
             cx2 = int(round(w * (1648.0 / 1920.0)))
             cy2 = int(round(h * (810.0 / 1080.0)))
@@ -161,7 +189,7 @@ class AstroidWatermarkRemover:
         pcx2 = cx2 - x1
         pcy2 = cy2 - y1
         if 0 <= pcx2 < pw and 0 <= pcy2 < ph:
-            pad2 = max(3, int(round(r2 * 0.3)))
+            pad2 = max(3, int(round(r2 * 0.30)))
             x2_min = max(0, pcx2 - r2 - pad2)
             x2_max = min(pw, pcx2 + r2 + pad2 + 1)
             y2_min = max(0, pcy2 - r2 - pad2)
@@ -176,7 +204,7 @@ class AstroidWatermarkRemover:
         self._cached_dims = (w, h)
         self._cached_roi = (x1, y1, x2, y2)
         self._cached_patch_mask = patch_mask
-        soft = cv2.GaussianBlur(patch_mask.astype(np.float32) / 255.0, (5, 5), 1.2)
+        soft = cv2.GaussianBlur(patch_mask.astype(np.float32) / 255.0, (3, 3), 1.0)
         self._cached_feather_mask = np.clip(soft * 1.15, 0.0, 1.0)[:, :, np.newaxis]
 
     def inpaint_frame(self, frame: np.ndarray) -> np.ndarray:
@@ -186,7 +214,7 @@ class AstroidWatermarkRemover:
         """
         h, w = frame.shape[:2]
         if self._cached_dims != (w, h):
-            self._prepare_masks(w, h)
+            self._prepare_masks(w, h, sample_frame=frame)
 
         x1, y1, x2, y2 = self._cached_roi
         patch = frame[y1:y2, x1:x2]
@@ -215,8 +243,8 @@ class AstroidWatermarkRemover:
         is_default_landscape = (x_pct == (0.83, 0.95) and y_pct == (0.72, 0.92))
         if x_pct is None or y_pct is None or (height > width and is_default_landscape):
             if height > width:
-                default_x = (0.76, 0.93)
-                default_y = (0.70, 0.86)
+                default_x = (0.74, 0.89)
+                default_y = (0.71, 0.82)
             else:
                 default_x = (0.83, 0.95)
                 default_y = (0.72, 0.92)
