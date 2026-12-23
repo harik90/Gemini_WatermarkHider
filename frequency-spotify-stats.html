@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10110f">
+<title>Frequency — Spotify Listening Profile</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{--bg:#10110f;--panel:#171916;--panel2:#1c1f1b;--line:rgba(235,241,225,.10);--muted:#92988e;--text:#eff2e9;--green:#b7f36b;--green2:#8fca4b;--radius:19px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:20;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E");mix-blend-mode:soft-light}
+a{color:inherit;text-decoration:none}button,input,select{font:inherit}.shell{max-width:1180px;margin:auto;padding:26px 34px 60px}
+header{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:48px}
+.brand{display:flex;align-items:center;gap:11px;font:800 17px Manrope,sans-serif;letter-spacing:-.7px}.brand-mark{width:28px;height:28px;border-radius:9px;background:var(--green);color:#17200d;display:grid;place-items:center;font-size:16px}
+.header-right{display:flex;align-items:center;gap:14px}.eyebrow,.mono{font:11px 'DM Mono',monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.status{display:flex;align-items:center;gap:7px;font:11px 'DM Mono',monospace;color:var(--muted)}.dot{width:7px;height:7px;border-radius:50%;background:#666}.dot.on{background:var(--green);box-shadow:0 0 12px #b7f36b88}
+.hero{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:30px}.hero h1{font:700 clamp(38px,6vw,66px)/.98 Manrope,sans-serif;letter-spacing:-3.6px;margin:13px 0 12px}.hero h1 span{color:var(--green)}.hero p{color:var(--muted);margin:0;font-size:14px;line-height:1.6}
+.connect-area{display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:#20231e;color:var(--text);border-radius:999px;padding:12px 17px;cursor:pointer;font-size:12px;font-weight:700;transition:.2s}
+.btn:hover{transform:translateY(-2px);border-color:#b7f36b77}.btn.primary{background:var(--green);color:#17200d;border-color:var(--green)}.btn.primary:hover{background:#c7ff7e}
+.config{display:none;margin:0 0 20px;padding:16px;background:#1a1d18;border:1px solid var(--line);border-radius:14px}.config.show{display:block}.config label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}.config-row{display:flex;gap:8px}.config input{min-width:0;flex:1;background:#10120f;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:11px 12px;outline:none}.config input:focus{border-color:var(--green)}
+.notice{font-size:11px;color:var(--muted);line-height:1.55;margin-top:9px}.notice a{text-decoration:underline;color:var(--green)}
+.grid{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:14px}
+.card{background:linear-gradient(145deg,rgba(30,33,28,.96),rgba(21,23,20,.96));border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0;position:relative;overflow:hidden}
+.card-label{font:10px 'DM Mono',monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.now{grid-column:span 2;min-height:248px}.now-inner{display:flex;gap:21px;align-items:center}.cover{width:154px;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#292e25;box-shadow:0 12px 35px #0008}.cover.placeholder{display:grid;place-items:center;color:#6d7762;font-size:44px}
+.track-name{font:700 clamp(21px,3vw,29px)/1.15 Manrope,sans-serif;letter-spacing:-1px;margin:0 0 7px}.artist{font-size:13px;color:#aab0a4;margin-bottom:18px}.playing{font:10px 'DM Mono',monospace;color:var(--green);letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;gap:7px;margin-bottom:12px}.bars{display:flex;gap:3px;align-items:end;height:13px}.bars i{width:3px;background:var(--green);border-radius:2px;animation:wave .8s infinite alternate}.bars i:nth-child(2){height:10px;animation-delay:.2s}.bars i:nth-child(3){height:6px;animation-delay:.4s}.bars i:nth-child(1){height:8px}@keyframes wave{to{height:3px}}
+.track-link{font-size:11px;color:var(--green);font-weight:700}.metric{min-height:248px;display:flex;flex-direction:column;justify-content:space-between}.big-number{font:700 43px Manrope,sans-serif;letter-spacing:-2px}.metric small{font-size:12px;color:var(--muted)}.metric-foot{font:10px 'DM Mono',monospace;color:var(--green);text-transform:uppercase;letter-spacing:.8px}
+.section-head{display:flex;align-items:end;justify-content:space-between;margin:34px 0 15px}.section-head h2{font:700 21px Manrope,sans-serif;letter-spacing:-.8px;margin:5px 0 0}.period{background:#1a1d18;border:1px solid var(--line);color:var(--text);padding:9px 12px;border-radius:9px;font-size:11px;outline:none}
+.lists{display:grid;grid-template-columns:1fr 1fr;gap:14px}.list-card{padding:18px}.list{display:flex;flex-direction:column;gap:12px}.item{display:flex;align-items:center;gap:12px;min-width:0}.rank{width:18px;color:#777f72;font:11px 'DM Mono',monospace}.thumb{width:43px;height:43px;border-radius:8px;object-fit:cover;background:#292e25;flex:none}.item-copy{min-width:0;flex:1}.item-title{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-tag{font:9px 'DM Mono',monospace;color:#a9b19f}
+.recent{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.recent .card{padding:13px}.recent img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;margin-bottom:10px}.recent .item-title{font-size:11px}.recent .item-sub{font-size:10px}
+.empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6;border:1px dashed var(--line);border-radius:12px}
+footer{border-top:1px solid var(--line);margin-top:38px;padding-top:18px;display:flex;justify-content:space-between;gap:15px;color:var(--muted);font:10px 'DM Mono',monospace;letter-spacing:.5px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#e9f4dc;color:#17200d;padding:11px 16px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:40}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){.shell{padding:18px 16px 40px}header{margin-bottom:35px}.hero{display:block}.connect-area{justify-content:flex-start;margin-top:20px}.grid{grid-template-columns:1fr 1fr}.now{grid-column:span 2}.lists{grid-template-columns:1fr}.metric{min-height:160px}.big-number{font-size:35px}}
+@media(max-width:430px){.hero h1{letter-spacing:-2.5px}.now-inner{gap:14px}.cover{width:112px}.now{min-height:205px;padding:16px}.track-name{font-size:20px}.card{padding:16px}.grid{gap:10px}.metric{min-height:145px}.big-number{font-size:30px}.recent{grid-template-columns:repeat(2,1fr)}footer{display:block;line-height:2}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="brand"><div class="brand-mark">≋</div>frequency<span style="color:var(--green)">.</span></div>
+  <div class="header-right"><div class="status"><span class="dot" id="statusDot"></span><span id="statusText">NOT CONNECTED</span></div></div>
+</header>
+
+<section class="hero">
+  <div><div class="eyebrow">PERSONAL LISTENING ARCHIVE / 001</div><h1>In my <span>rotation.</span></h1><p>A little window into what I listen to.<br>Updated from Spotify, not a guess.</p></div>
+  <div class="connect-area"><button class="btn" id="settingsBtn">API SETTINGS</button><button class="btn primary" id="connectBtn">↗ Connect Spotify</button></div>
+</section>
+
+<div class="config" id="config">
+  <label for="clientId">Spotify Client ID</label>
+  <div class="config-row"><input id="clientId" placeholder="Paste your Spotify Client ID" autocomplete="off"><button class="btn primary" id="saveClient">Save & Connect</button></div>
+  <div class="notice">Create an app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a>. Add this exact Redirect URI to your app: <strong id="redirectUri"></strong><br>Client ID is not a secret. Never paste a Client Secret into this page. This single-file page uses Spotify's PKCE authorization flow.</div>
+</div>
+
+<main>
+<div class="grid">
+  <article class="card now">
+    <div class="card-label"><span>NOW PLAYING</span><span id="nowState">AWAITING CONNECTION</span></div>
+    <div class="now-inner">
+      <img class="cover" id="nowCover" alt="Album artwork" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' fill='%23272d22'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-size='48' fill='%238b9b78'%3E♫%3C/text%3E%3C/svg%3E">
+      <div style="min-width:0">
+        <div class="playing"><span class="bars"><i></i><i></i><i></i></span> LIVE FROM SPOTIFY</div>
+        <h2 class="track-name" id="nowTitle">Your next track goes here</h2>
+        <div class="artist" id="nowArtist">Connect your account to see playback</div>
+        <a class="track-link" id="nowLink" href="https://open.spotify.com" target="_blank" rel="noopener">OPEN SPOTIFY ↗</a>
+      </div>
+    </div>
+  </article>
+  <article class="card metric"><div class="card-label">TOP ARTIST <span>01 / 05</span></div><div><div class="big-number" id="artistCount">—</div><small id="topArtist">Your top artist</small></div><div class="metric-foot">MOST PLAYED / SELECTED PERIOD</div></article>
+  <article class="card metric"><div class="card-label">TOP TRACK <span>01 / 05</span></div><div><div class="big-number" id="trackCount">—</div><small id="topTrack">Your top track</small></div><div class="metric-foot">ON REPEAT / SELECTED PERIOD</div></article>
+  <article class="card metric"><div class="card-label">RECENT PLAYS <span>LAST 50</span></div><div><div class="big-number" id="recentCount">—</div><small>Recently played items returned</small></div><div class="metric-foot">RECENT LISTENING HISTORY</div></article>
+</div>
+
+<div class="section-head"><div><div class="eyebrow">YOUR SOUND, SORTED</div><h2>Current favourites</h2></div>
+<select class="period" id="period"><option value="short_term">Last 4 weeks</option><option value="medium_term">Last 6 months</option><option value="long_term">All time (approx. 1 year)</option></select></div>
+<div class="lists">
+  <article class="card list-card"><div class="card-label">TOP ARTISTS <span>TOP 5</span></div><div class="list" id="artistsList"><div class="empty">Connect Spotify to load your top artists.</div></div></article>
+  <article class="card list-card"><div class="card-label">TOP TRACKS <span>TOP 5</span></div><div class="list" id="tracksList"><div class="empty">Your most-played tracks will appear here.</div></div></article>
+</div>
+
+<div class="section-head"><div><div class="eyebrow">THE LAST FEW</div><h2>Recently played</h2></div><span class="mono">LATEST ACTIVITY</span></div>
+<div class="recent" id="recentList"><div class="empty" style="grid-column:1/-1">Your recent listening will show up here after connecting.</div></div>
+</main>
+<footer><span>FREQUENCY / PERSONAL MUSIC INDEX</span><span>POWERED BY SPOTIFY WEB API</span></footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const REDIRECT_URI = location.origin + location.pathname;
+const SCOPES = ['user-top-read','user-read-recently-played','user-read-currently-playing'];
+let clientId = localStorage.getItem('frequency_client_id') || '';
+let accessToken = sessionStorage.getItem('frequency_access_token') || '';
+let refreshToken = sessionStorage.getItem('frequency_refresh_token') || '';
+let expiresAt = Number(sessionStorage.getItem('frequency_expires_at') || 0);
+let poller = null;
+
+$('redirectUri').textContent = REDIRECT_URI;
+$('clientId').value = clientId;
+
+function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
+function setStatus(connected){$('statusDot').classList.toggle('on',connected);$('statusText').textContent=connected?'CONNECTED':'NOT CONNECTED'}
+function base64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function sha256(text){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))}
+function randomString(length=64){const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';const bytes=crypto.getRandomValues(new Uint8Array(length));return Array.from(bytes,b=>chars[b%chars.length]).join('')}
+
+async function connect(){
+  clientId=$('clientId').value.trim();
+  if(!clientId){$('config').classList.add('show');$('clientId').focus();toast('Paste your Spotify Client ID first.');return}
+  if(!/^https:/.test(location.href) && location.hostname!=='localhost' && location.hostname!=='127.0.0.1'){toast('Use HTTPS or localhost for secure Spotify login.');return}
+  localStorage.setItem('frequency_client_id',clientId);
+  const verifier=randomString(64), state=randomString(24), challenge=base64url(await sha256(verifier));
+  sessionStorage.setItem('frequency_verifier',verifier);
+  sessionStorage.setItem('frequency_state',state);
+  const params=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:REDIRECT_URI,scope:SCOPES.join(' '),state,code_challenge_method:'S256',code_challenge:challenge});
+  location.href='https://accounts.spotify.com/authorize?'+params.toString();
+}
+
+async function exchangeCode(code){
+  const verifier=sessionStorage.getItem('frequency_verifier');
+  const state=sessionStorage.getItem('frequency_state');
+  const returnedState=new URLSearchParams(location.search).get('state');
+  if(!verifier || !state || returnedState!==state) throw new Error('Login state check failed. Please connect again.');
+  const body=new URLSearchParams({client_id,grant_type:'authorization_code',code,redirect_uri:REDIRECT_URI,code_verifier:verifier});
+  const response=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error_description||data.error||'Could not complete Spotify login.');
+  saveTokens(data);
+  sessionStorage.removeItem('frequency_verifier');sessionStorage.removeItem('frequency_state');
+  history.replaceState({},document.title,REDIRECT_URI);
+}
+function saveTokens(data){
+  accessToken=data.access_token;sessionStorage.setItem('frequency_access_token',accessToken);
+  if(data.refresh_token){refreshToken=data.refresh_token;sessionStorage.setItem('frequency_refresh_token',refreshToken)}
+  expiresAt=Date.now()+((data.expires_in||3600)*1000);sessionStorage.setItem('frequency_expires_at',String(expiresAt));
+}
+async function ensureToken(){
+  if(accessToken && Date.now()<expiresAt-60000)return accessToken;
+  if(!refreshToken)return null;
+  const body=new URLSearchParams({client_id,grant_type:'refresh_token',refresh_token:refreshToken});
+  const response=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  const data=await response.json();
+  if(!response.ok){disconnect(false);throw new Error('Session expired. Connect Spotify again.')}
+  saveTokens(data);return accessToken;
+}
+async function api(path){
+  const token=await ensureToken();if(!token)throw new Error('Connect Spotify to load your music.');
+  const response=await fetch('https://api.spotify.com/v1'+path,{headers:{Authorization:'Bearer '+token}});
+  if(response.status===204)return null;
+  if(response.status===401){disconnect(false);throw new Error('Spotify session expired. Connect again.')}
+  if(!response.ok){let msg='Spotify API request failed ('+response.status+').';try{const e=await response.json();msg=e.error?.message||msg}catch{}throw new Error(msg)}
+  return response.json();
+}
+function imageOf(item){return item?.images?.[0]?.url || item?.album?.images?.[0]?.url || ''}
+function makeItem(item,index,kind){
+  const row=document.createElement('div');row.className='item';
+  const rank=document.createElement('span');rank.className='rank';rank.textContent=String(index+1).padStart(2,'0');
+  const img=document.createElement('img');img.className='thumb';img.alt='';img.src=imageOf(item)||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"%3E%3Crect width="50" height="50" fill="%23272d22"/%3E%3C/svg%3E';
+  const copy=document.createElement('div');copy.className='item-copy';
+  const title=document.createElement('div');title.className='item-title';title.textContent=item.name||'Unknown';
+  const sub=document.createElement('div');sub.className='item-sub';sub.textContent=kind==='artist'?(item.genres?.slice(0,2).join(' · ')||'Artist'):(item.artists||[]).map(a=>a.name).join(', ');
+  copy.append(title,sub);row.append(rank,img,copy);return row;
+}
+function renderList(target,items,kind){const el=$(target);el.replaceChildren();if(!items?.length){el.innerHTML='<div class="empty">No data returned for this section.</div>';return}items.slice(0,5).forEach((x,i)=>el.append(makeItem(x,i,kind)))}
+async function loadTop(){
+  const period=$('period').value;
+  const [artists,tracks]=await Promise.all([api('/me/top/artists?limit=5&time_range='+period),api('/me/top/tracks?limit=5&time_range='+period)]);
+  renderList('artistsList',artists?.items,'artist');renderList('tracksList',tracks?.items,'track');
+  $('artistCount').textContent=String(artists?.items?.length||0).padStart(2,'0');
+  $('topArtist').textContent=artists?.items?.[0]?.name||'No artist data';
+  $('trackCount').textContent=String(tracks?.items?.length||0).padStart(2,'0');
+  $('topTrack').textContent=tracks?.items?.[0]?.name||'No track data';
+}
+async function loadNow(){
+  const data=await api('/me/player/currently-playing');
+  if(!data?.item){$('nowTitle').textContent='Nothing playing right now';$('nowArtist').textContent='Play something on Spotify and check back.';$('nowState').textContent='IDLE';$('nowCover').src='';return}
+  const item=data.item;$('nowTitle').textContent=item.name;$('nowArtist').textContent=(item.artists||[]).map(a=>a.name).join(', ');
+  $('nowCover').src=imageOf(item);$('nowLink').href=item.external_urls?.spotify||'https://open.spotify.com';$('nowState').textContent=data.is_playing?'PLAYING':'PAUSED';
+}
+async function loadRecent(){
+  const data=await api('/me/player/recently-played?limit=6');const items=data?.items||[];
+  $('recentCount').textContent=String(items.length).padStart(2,'0');
+  const el=$('recentList');el.replaceChildren();
+  if(!items.length){el.innerHTML='<div class="empty" style="grid-column:1/-1">No recent plays returned.</div>';return}
+  items.slice(0,6).forEach(entry=>{
+    const item=entry.track,card=document.createElement('article');card.className='card';
+    const img=document.createElement('img');img.src=imageOf(item);img.alt='';
+    const title=document.createElement('div');title.className='item-title';title.textContent=item?.name||'Unknown track';
+    const sub=document.createElement('div');sub.className='item-sub';sub.textContent=(item?.artists||[]).map(a=>a.name).join(', ');
+    card.append(img,title,sub);el.append(card);
+  });
+}
+async function refreshAll(){
+  try{setStatus(true);$('nowState').textContent='SYNCING';await Promise.all([loadTop(),loadNow(),loadRecent()]);$('nowState').textContent='SYNCED';}
+  catch(e){toast(e.message);if(!accessToken)setStatus(false);console.error(e)}
+}
+function disconnect(showToast=true){
+  accessToken='';refreshToken='';expiresAt=0;
+  ['frequency_access_token','frequency_refresh_token','frequency_expires_at'].forEach(k=>sessionStorage.removeItem(k));
+  if(poller)clearInterval(poller);setStatus(false);
+  if(showToast)toast('Spotify disconnected from this browser.');
+}
+async function init(){
+  const params=new URLSearchParams(location.search),code=params.get('code'),error=params.get('error');
+  if(error){history.replaceState({},document.title,REDIRECT_URI);toast('Spotify authorization was not completed.');return}
+  if(code){try{await exchangeCode(code);toast('Spotify connected. Loading your stats…')}catch(e){history.replaceState({},document.title,REDIRECT_URI);toast(e.message);return}}
+  if(clientId && accessToken){try{await refreshAll();poller=setInterval(()=>loadNow().catch(()=>{}),30000)}catch(e){toast(e.message)}}
+}
+$('settingsBtn').addEventListener('click',()=>$('config').classList.toggle('show'));
+$('connectBtn').addEventListener('click',connect);
+$('saveClient').addEventListener('click',connect);
+$('period').addEventListener('change',()=>{if(accessToken)loadTop().catch(e=>toast(e.message))});
+init();
+</script>
+</body>
+</html>
