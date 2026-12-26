@@ -31,8 +31,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="./style.css?v=mono-v13">
-  <script defer src="./main.js?v=mono-v13"></script>
+  <link rel="stylesheet" href="./style.css?v=mono-v14">
+  <script defer src="./main.js?v=mono-v14"></script>
 </head>
 <body id="top">
   <!-- Seamless Header (blends directly into body background) -->
@@ -384,6 +384,20 @@
             </div>
 
             <div class="tuner-actions">
+              <select id="video-export-fps" class="format-select" aria-label="Export frame rate">
+                <option value="auto" selected>Auto FPS (Match Source)</option>
+                <option value="60">60 FPS</option>
+                <option value="30">30 FPS</option>
+              </select>
+              <select id="video-export-quality" class="format-select" aria-label="Export quality">
+                <option value="high" selected>High Quality</option>
+                <option value="max">Max Bitrate</option>
+                <option value="balanced">Balanced Size</option>
+              </select>
+              <select id="video-export-format" class="format-select" aria-label="Export video format">
+                <option value="auto" selected>MP4 / Auto</option>
+                <option value="webm">WebM (VP9)</option>
+              </select>
               <button id="video-export-btn" class="btn btn-cta" type="button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
                 <span>Export Video</span>

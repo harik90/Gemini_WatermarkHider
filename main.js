@@ -662,6 +662,175 @@
     }
   }
 
+  function createFastFrameCleaner(width, height, state) {
+    const targetSize = Math.max(12, Math.round(state.baseSize * state.scale));
+    const mask = getScaledMask(state.baseSize, targetSize, state.blur || 0);
+    if (!mask) return null;
+
+    const rawX = width + state.posX;
+    const rawY = height + state.posY;
+    const x0 = clamp(Math.round(rawX), 0, Math.max(0, width - 1));
+    const y0 = clamp(Math.round(rawY), 0, Math.max(0, height - 1));
+    const mw = Math.min(targetSize, width - x0);
+    const mh = Math.min(targetSize, height - y0);
+    if (mw <= 0 || mh <= 0) return null;
+
+    const healWeight = state.method === 'unblend' ? clamp(state.edgeHeal ?? 0, 0, 1) : 0;
+    const pad = healWeight > 0.02 && x0 >= 2 && y0 >= 2 && x0 + mw + 2 <= width && y0 + mh + 2 <= height ? 2 : 0;
+    const pw = mw + pad * 2;
+    const ph = mh + pad * 2;
+    const total = pw * ph;
+
+    // Build active clipped mask once
+    const activeMask = new Float32Array(mw * mh);
+    for (let y = 0; y < mh; y++) {
+      for (let x = 0; x < mw; x++) {
+        activeMask[y * mw + x] = mask[y * targetSize + x];
+      }
+    }
+
+    // Precompute sparse active unblend pixels & inverse-alpha constants (ZERO work per frame on empty pixels!)
+    const unblendIdx = [];
+    const unblendA255 = [];
+    const unblendInvDenom = [];
+    for (let my = 0; my < mh; my++) {
+      const iy = my + pad;
+      for (let mx = 0; mx < mw; mx++) {
+        const a = clamp(activeMask[my * mw + mx] * state.gain, 0, 0.96);
+        if (a < 0.008) continue;
+        const ix = mx + pad;
+        unblendIdx.push(iy * pw + ix);
+        unblendA255.push(a * 255.0);
+        unblendInvDenom.push(1.0 / (1.0 - a));
+      }
+    }
+    const uIdx = new Int32Array(unblendIdx);
+    const uA255 = new Float32Array(unblendA255);
+    const uInv = new Float32Array(unblendInvDenom);
+
+    // Precompute sparse dilated seam-healing band pixel list & Gauss-Seidel buffers once!
+    let bandList = null;
+    let writeList = null;
+    let healIters = 0;
+    let floatRgb = null;
+    let healed = null;
+
+    if (state.method === 'unblend' && healWeight > 0.02) {
+      const { gx, gy } = computeGradientField(activeMask, mw, mh);
+      const bandFlag = new Uint8Array(total);
+      for (let my = 0; my < mh; my++) {
+        for (let mx = 0; mx < mw; mx++) {
+          const i = my * mw + mx;
+          const m = activeMask[i];
+          const mag = Math.hypot(gx[i], gy[i]);
+          if (mag > 0.032 || (m > 0.015 && m < 0.40)) {
+            const iy = my + pad;
+            const ix = mx + pad;
+            bandFlag[iy * pw + ix] = 1;
+            if (iy > 1) bandFlag[(iy - 1) * pw + ix] = 1;
+            if (iy < ph - 2) bandFlag[(iy + 1) * pw + ix] = 1;
+            if (ix > 1) bandFlag[iy * pw + (ix - 1)] = 1;
+            if (ix < pw - 2) bandFlag[iy * pw + (ix + 1)] = 1;
+          }
+        }
+      }
+      const bTmp = [];
+      const wTmp = [];
+      for (let y = 1; y < ph - 1; y++) {
+        const row = y * pw;
+        for (let x = 1; x < pw - 1; x++) {
+          const bi = row + x;
+          if (bandFlag[bi]) bTmp.push(bi);
+          const inCore = y >= pad && y < ph - pad && x >= pad && x < pw - pad;
+          if (inCore || bandFlag[bi]) wTmp.push(bi);
+        }
+      }
+      bandList = new Int32Array(bTmp);
+      writeList = new Int32Array(wTmp);
+      healIters = Math.round(14 + healWeight * 32);
+      floatRgb = new Float32Array(total * 3);
+      healed = new Float32Array(total * 3);
+    }
+
+    const sx = x0 - pad;
+    const sy = y0 - pad;
+
+    return function cleanContext(ctx) {
+      const patch = ctx.getImageData(sx, sy, pw, ph);
+      if (state.method === 'inpaint') {
+        processPatch(patch, pw, ph, activeMask, state.gain, 'inpaint', 0, pad);
+        ctx.putImageData(patch, sx, sy);
+        return;
+      }
+
+      const data = patch.data;
+      if (!bandList) {
+        for (let k = 0; k < uIdx.length; k++) {
+          const p = uIdx[k] * 4;
+          const a255 = uA255[k];
+          const inv = uInv[k];
+          data[p] = clamp(Math.round((data[p] - a255) * inv), 0, 255);
+          data[p + 1] = clamp(Math.round((data[p + 1] - a255) * inv), 0, 255);
+          data[p + 2] = clamp(Math.round((data[p + 2] - a255) * inv), 0, 255);
+        }
+        ctx.putImageData(patch, sx, sy);
+        return;
+      }
+
+      // Zero-allocation copy + unblend + sparse Gauss-Seidel seam heal
+      for (let i = 0; i < total; i++) {
+        const p = i * 4;
+        const j = i * 3;
+        floatRgb[j] = data[p];
+        floatRgb[j + 1] = data[p + 1];
+        floatRgb[j + 2] = data[p + 2];
+      }
+      for (let k = 0; k < uIdx.length; k++) {
+        const j = uIdx[k] * 3;
+        const a255 = uA255[k];
+        const inv = uInv[k];
+        floatRgb[j] = clamp((floatRgb[j] - a255) * inv, 0, 255);
+        floatRgb[j + 1] = clamp((floatRgb[j + 1] - a255) * inv, 0, 255);
+        floatRgb[j + 2] = clamp((floatRgb[j + 2] - a255) * inv, 0, 255);
+      }
+      healed.set(floatRgb);
+
+      const stride = pw * 3;
+      for (let it = 0; it < healIters; it++) {
+        for (let k = 0; k < bandList.length; k++) {
+          const i = bandList[k] * 3;
+          const top = i - stride;
+          const bot = i + stride;
+          const left = i - 3;
+          const right = i + 3;
+          healed[i] = (healed[top] + healed[bot] + healed[left] + healed[right]) * 0.25;
+          healed[i + 1] = (healed[top + 1] + healed[bot + 1] + healed[left + 1] + healed[right + 1]) * 0.25;
+          healed[i + 2] = (healed[top + 2] + healed[bot + 2] + healed[left + 2] + healed[right + 2]) * 0.25;
+        }
+      }
+
+      // Write exact unblended values for core pixels, then blend healed seam strictly on boundary band
+      for (let k = 0; k < writeList.length; k++) {
+        const bi = writeList[k];
+        const p = bi * 4;
+        const j = bi * 3;
+        data[p] = clamp(Math.round(floatRgb[j]), 0, 255);
+        data[p + 1] = clamp(Math.round(floatRgb[j + 1]), 0, 255);
+        data[p + 2] = clamp(Math.round(floatRgb[j + 2]), 0, 255);
+      }
+      const invW = 1 - healWeight;
+      for (let k = 0; k < bandList.length; k++) {
+        const bi = bandList[k];
+        const p = bi * 4;
+        const j = bi * 3;
+        data[p] = clamp(Math.round(floatRgb[j] * invW + healed[j] * healWeight), 0, 255);
+        data[p + 1] = clamp(Math.round(floatRgb[j + 1] * invW + healed[j + 1] * healWeight), 0, 255);
+        data[p + 2] = clamp(Math.round(floatRgb[j + 2] * invW + healed[j + 2] * healWeight), 0, 255);
+      }
+      ctx.putImageData(patch, sx, sy);
+    };
+  }
+
   function applyCleanToContext(ctx, width, height, state) {
     const targetSize = Math.max(12, Math.round(state.baseSize * state.scale));
     const mask = getScaledMask(state.baseSize, targetSize, state.blur || 0);
@@ -1288,6 +1457,9 @@
     const errorText = document.getElementById('video-error-text');
     const scrub = document.getElementById('video-scrub');
     const timeLabel = document.getElementById('video-time-label');
+    const fpsSelect = document.getElementById('video-export-fps');
+    const qualitySelect = document.getElementById('video-export-quality');
+    const formatSelect = document.getElementById('video-export-format');
     const exportBtn = document.getElementById('video-export-btn');
     const redetectBtn = document.getElementById('video-redetect-btn');
     const resetBtn = document.getElementById('video-reset-btn');
@@ -1312,6 +1484,8 @@
     let activeRecorder = null;
     let activeStream = null;
     let frameCallbackId = null;
+    let rvfcId = null;
+    let stopDelayTimer = null;
 
     function revokeSource() {
       if (sourceVideo) {
@@ -1340,9 +1514,21 @@
     }
 
     function stopActiveExportStream() {
+      if (stopDelayTimer !== null) {
+        clearTimeout(stopDelayTimer);
+        stopDelayTimer = null;
+      }
       if (frameCallbackId !== null) {
         cancelAnimationFrame(frameCallbackId);
         frameCallbackId = null;
+      }
+      if (rvfcId !== null && sourceVideo && typeof sourceVideo.cancelVideoFrameCallback === 'function') {
+        try {
+          sourceVideo.cancelVideoFrameCallback(rvfcId);
+        } catch {
+          /* ignore */
+        }
+        rvfcId = null;
       }
       if (activeStream) {
         activeStream.getTracks().forEach((t) => t.stop());
@@ -1353,25 +1539,60 @@
     function seekTo(video, timeSec) {
       return new Promise((resolve) => {
         const clamped = clamp(timeSec, 0, Math.max(0, (video.duration || 0.1) - 0.05));
-        const onSeeked = () => {
-          video.removeEventListener('seeked', onSeeked);
+        if (Math.abs((video.currentTime || 0) - clamped) < 0.01) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          video.removeEventListener('seeked', done);
           resolve();
         };
-        video.addEventListener('seeked', onSeeked);
+        const timer = setTimeout(done, 1500);
+        video.addEventListener('seeked', done);
         video.currentTime = clamped;
       });
     }
 
-    function pickRecorderMime() {
+    function pickRecorderMime(preferredFormat = 'auto') {
       if (typeof MediaRecorder === 'undefined') return null;
-      const candidates = [
+      const mp4List = [
+        'video/mp4;codecs=avc1.640033,mp4a.40.2',
+        'video/mp4;codecs=avc1.64002A,mp4a.40.2',
+        'video/mp4;codecs=avc1.4D402A,mp4a.40.2',
         'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-        'video/mp4',
+        'video/mp4'
+      ];
+      const webmList = [
+        'video/webm;codecs=vp09.00.40.08,opus',
         'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
         'video/webm'
       ];
+      const candidates =
+        preferredFormat === 'webm'
+          ? [...webmList, ...mp4List]
+          : [...mp4List, ...webmList];
       return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    function computeVideoBitrate(width, height, fps, preset) {
+      const pixels = Math.max(1, width * height);
+      const fpsFactor = Math.pow(Math.max(24, fps) / 30, 0.72);
+      const bpp = preset === 'max' ? 0.36 : preset === 'balanced' ? 0.12 : 0.22;
+      // Scales cleanly: 1080p30 ≈ 14 Mbps, 1080p60 ≈ 23 Mbps, 4K30 ≈ 55 Mbps (clamped 4–80 Mbps)
+      const raw = pixels * 30 * fpsFactor * bpp;
+      return Math.round(clamp(raw, 4_000_000, 80_000_000));
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.round(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
     }
 
     async function handleVideoFiles(files) {
@@ -1454,7 +1675,8 @@
 
     exportBtn.addEventListener('click', async () => {
       if (!sourceVideo || isExporting) return;
-      const mimeType = pickRecorderMime();
+      const preferredFormat = formatSelect ? formatSelect.value : 'auto';
+      const mimeType = pickRecorderMime(preferredFormat);
       if (mimeType === null) {
         showBanner(errorBanner, errorText, 'MediaRecorder is not supported in this browser for local video export.');
         return;
@@ -1464,23 +1686,38 @@
       resultsWrap.classList.add('hidden');
       revokeResult();
 
+      const fpsSetting = fpsSelect ? fpsSelect.value : 'auto';
+      const targetFps = fpsSetting === '60' ? 60 : fpsSetting === '30' ? 30 : 60;
+      const qualityPreset = qualitySelect ? qualitySelect.value : 'high';
+      const width = sourceVideo.videoWidth;
+      const height = sourceVideo.videoHeight;
+      const bitrate = computeVideoBitrate(width, height, targetFps, qualityPreset);
+      const dur = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0 ? sourceVideo.duration : 1;
+
       isExporting = true;
       cancelRequested = false;
       exportBtn.disabled = true;
       statusBox.classList.remove('hidden');
-      statusLabel.textContent = 'Processing video frames locally…';
+      statusLabel.textContent = `Rendering locally (${Math.round(bitrate / 1_000_000)} Mbps · keep this tab active)…`;
       progressFill.style.width = '0%';
-      progressText.textContent = '0%';
+      progressText.textContent = '0% · starting…';
 
-      const width = sourceVideo.videoWidth;
-      const height = sourceVideo.videoHeight;
       const procCanvas = document.createElement('canvas');
       procCanvas.width = width;
       procCanvas.height = height;
-      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
       const params = tuner.getParams();
 
-      const canvasStream = procCanvas.captureStream(30);
+      // Precompute masks, inverse-alpha LUTs & sparse healing buffers ONCE before export
+      const fastClean = createFastFrameCleaner(width, height, params);
+
+      // Prefer manual exact-frame push (captureStream(0) + requestFrame) so 24/30/60 FPS match source cleanly!
+      const canvasStream = procCanvas.captureStream(0);
+      const videoTrack = canvasStream.getVideoTracks()[0];
+      const supportsManualPush = !!(videoTrack && typeof videoTrack.requestFrame === 'function');
+      const exportStream = supportsManualPush ? canvasStream : procCanvas.captureStream(targetFps);
+
+      // Check if source actually carries audio
       let hasAudio = false;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1497,7 +1734,7 @@
           }
           const audioTracks = sourceVideo._audioRoute.dest.stream.getAudioTracks();
           if (audioTracks.length > 0) {
-            audioTracks.forEach((track) => canvasStream.addTrack(track));
+            audioTracks.forEach((track) => exportStream.addTrack(track));
             hasAudio = true;
           }
         }
@@ -1505,12 +1742,14 @@
         hasAudio = false;
       }
 
-      activeStream = canvasStream;
+      activeStream = exportStream;
       const chunks = [];
-      const recOptions = mimeType ? { mimeType, videoBitsPerSecond: 12_000_000 } : { videoBitsPerSecond: 12_000_000 };
+      const recOptions = mimeType
+        ? { mimeType, videoBitsPerSecond: bitrate }
+        : { videoBitsPerSecond: bitrate };
 
       try {
-        activeRecorder = new MediaRecorder(canvasStream, recOptions);
+        activeRecorder = new MediaRecorder(exportStream, recOptions);
       } catch (err) {
         stopActiveExportStream();
         isExporting = false;
@@ -1520,11 +1759,23 @@
         return;
       }
 
+      let renderedFrames = 0;
+      let startedAt = 0;
+      let lastUiUpdate = 0;
+      let lastMediaTime = -1;
+
       activeRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
 
       activeRecorder.onstop = () => {
+        const elapsedSec = startedAt ? Math.max(0.1, (performance.now() - startedAt) / 1000) : dur;
+        const detectedAudio =
+          hasAudio &&
+          (sourceVideo.mozHasAudio ||
+            (typeof sourceVideo.webkitAudioDecodedByteCount === 'number' &&
+              sourceVideo.webkitAudioDecodedByteCount > 0) ||
+            (sourceVideo.audioTracks && sourceVideo.audioTracks.length > 0));
         sourceVideo.muted = true;
         stopActiveExportStream();
         isExporting = false;
@@ -1541,9 +1792,11 @@
         const blob = new Blob(chunks, { type: outMime });
         resultUrl = URL.createObjectURL(blob);
         const outName = `${sourceFileName.replace(/\.[^.]+$/, '')}_clean.${ext}`;
+        const avgFps = (renderedFrames / elapsedSec).toFixed(1);
+        const actualMbps = ((blob.size * 8) / (dur * 1_000_000)).toFixed(1);
 
         resultPlayer.src = resultUrl;
-        resultMeta.textContent = `${outName} · ${width}×${height} · ${formatBytes(blob.size)}${hasAudio ? ' · Audio routed' : ' · Video track only'}`;
+        resultMeta.textContent = `${outName} · ${width}×${height} · ${avgFps} fps · ${actualMbps} Mbps · ${formatBytes(blob.size)}${detectedAudio ? ' · Audio routed' : ''}`;
         downloadLink.href = resultUrl;
         downloadLink.download = outName;
         resultsWrap.classList.remove('hidden');
@@ -1553,36 +1806,69 @@
       await seekTo(sourceVideo, 0);
       sourceVideo.muted = !hasAudio;
 
-      const drawCurrentFrame = () => {
+      const drawCurrentFrame = (now = performance.now(), mediaTime = sourceVideo.currentTime) => {
         procCtx.drawImage(sourceVideo, 0, 0, width, height);
-        applyCleanToContext(procCtx, width, height, params);
-        const dur = sourceVideo.duration || 1;
-        const pct = clamp(Math.round((sourceVideo.currentTime / dur) * 100), 0, 100);
-        progressFill.style.width = `${pct}%`;
-        progressText.textContent = `${pct}%`;
+        if (fastClean) fastClean(procCtx);
+        else applyCleanToContext(procCtx, width, height, params);
+        if (supportsManualPush) videoTrack.requestFrame();
+        renderedFrames++;
+
+        // Throttle DOM updates to ~8 Hz so long videos stay silky smooth
+        if (now - lastUiUpdate > 125 || sourceVideo.ended) {
+          lastUiUpdate = now;
+          const pct = clamp(Math.round((mediaTime / dur) * 100), 0, 100);
+          const elapsed = startedAt ? Math.max(0.1, (now - startedAt) / 1000) : 0.1;
+          const fps = (renderedFrames / elapsed).toFixed(1);
+          const eta = mediaTime > 0.2 ? Math.max(0, dur - mediaTime) : dur;
+          progressFill.style.width = `${pct}%`;
+          progressText.textContent = `${pct}% · ${renderedFrames} frames · ${fps} fps · ~${formatDuration(eta)} left`;
+        }
       };
 
-      const stepLoop = () => {
+      const useRvfc = typeof sourceVideo.requestVideoFrameCallback === 'function';
+      const stepRvfc = (now, metadata) => {
         if (!isExporting || cancelRequested || sourceVideo.ended) return;
-        drawCurrentFrame();
-        if (typeof sourceVideo.requestVideoFrameCallback === 'function') {
-          sourceVideo.requestVideoFrameCallback(stepLoop);
-        } else {
-          frameCallbackId = requestAnimationFrame(stepLoop);
+        const mTime = metadata?.mediaTime ?? sourceVideo.currentTime;
+        if (mTime !== lastMediaTime) {
+          lastMediaTime = mTime;
+          drawCurrentFrame(now, mTime);
         }
+        rvfcId = sourceVideo.requestVideoFrameCallback(stepRvfc);
+      };
+
+      const minFrameGapMs = fpsSetting === '30' ? 32 : fpsSetting === '60' ? 15 : 0;
+      let lastDrawnAt = 0;
+
+      const stepRaf = (now) => {
+        if (!isExporting || cancelRequested || sourceVideo.ended) return;
+        if (sourceVideo.currentTime !== lastMediaTime && now - lastDrawnAt >= minFrameGapMs) {
+          lastMediaTime = sourceVideo.currentTime;
+          lastDrawnAt = now;
+          drawCurrentFrame(now, sourceVideo.currentTime);
+        }
+        frameCallbackId = requestAnimationFrame(stepRaf);
       };
 
       sourceVideo.onended = () => {
-        drawCurrentFrame();
-        if (activeRecorder && activeRecorder.state !== 'inactive') {
-          activeRecorder.stop();
-        }
+        drawCurrentFrame(performance.now(), dur);
+        // Brief flush delay ensures final frame reaches MediaRecorder encoder before stopping
+        stopDelayTimer = setTimeout(() => {
+          stopDelayTimer = null;
+          if (activeRecorder && activeRecorder.state !== 'inactive') {
+            activeRecorder.stop();
+          }
+        }, 120);
       };
 
-      activeRecorder.start(250);
+      startedAt = performance.now();
+      activeRecorder.start(1000);
       try {
         await sourceVideo.play();
-        stepLoop();
+        if (useRvfc && fpsSetting === 'auto') {
+          rvfcId = sourceVideo.requestVideoFrameCallback(stepRvfc);
+        } else {
+          frameCallbackId = requestAnimationFrame(stepRaf);
+        }
       } catch (err) {
         cancelRequested = true;
         if (activeRecorder.state !== 'inactive') activeRecorder.stop();
