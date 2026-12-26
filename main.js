@@ -241,7 +241,7 @@
    * Solves I_in - I_out ≈ g * alpha_in * (255 - I_out) across perpendicular boundary pairs,
    * rejecting edges/split backgrounds via median aggregation.
    */
-  function estimateGainBoundaryPairs(gray, gw, gh, mask, size, x0, y0) {
+  function estimateGainBoundaryPairs(rgbaOrGray, gw, gh, mask, size, x0, y0, isRgba = false) {
     const { gx, gy } = computeGradientField(mask, size, size);
     const step = Math.max(2.5, size * 0.075);
     const samples = [];
@@ -262,32 +262,48 @@
         const iyIn = Math.round(y0 + y + ny * step);
         const ixOut = Math.round(x0 + x - nx * step);
         const iyOut = Math.round(y0 + y - ny * step);
+        const ixOut2 = Math.round(x0 + x - nx * (step + 2.5));
+        const iyOut2 = Math.round(y0 + y - ny * (step + 2.5));
         if (ixIn < 0 || ixIn >= gw || iyIn < 0 || iyIn >= gh) continue;
         if (ixOut < 0 || ixOut >= gw || iyOut < 0 || iyOut >= gh) continue;
 
-        const iIn = gray[iyIn * gw + ixIn];
-        const iOut = gray[iyOut * gw + ixOut];
-        // Reject pairs sitting right on a strong background edge (e.g. mug/wall split)
-        const ixOut2 = Math.round(x0 + x - nx * (step + 2.5));
-        const iyOut2 = Math.round(y0 + y - ny * (step + 2.5));
-        if (ixOut2 >= 0 && ixOut2 < gw && iyOut2 >= 0 && iyOut2 < gh) {
-          const iOut2 = gray[iyOut2 * gw + ixOut2];
-          if (Math.abs(iOut - iOut2) > 18) continue;
+        const pIn = iyIn * gw + ixIn;
+        const pOut = iyOut * gw + ixOut;
+        const pOut2 = ixOut2 >= 0 && ixOut2 < gw && iyOut2 >= 0 && iyOut2 < gh ? iyOut2 * gw + ixOut2 : -1;
+
+        if (isRgba) {
+          // Pick the color channel with the largest headroom (255 - out) — 5× sharper on bright yellow/red/cyan!
+          const oBase = pOut * 4;
+          const iBase = pIn * 4;
+          let bestC = 0;
+          let minOut = rgbaOrGray[oBase];
+          if (rgbaOrGray[oBase + 1] < minOut) { minOut = rgbaOrGray[oBase + 1]; bestC = 1; }
+          if (rgbaOrGray[oBase + 2] < minOut) { minOut = rgbaOrGray[oBase + 2]; bestC = 2; }
+          const iOut = rgbaOrGray[oBase + bestC];
+          const iIn = rgbaOrGray[iBase + bestC];
+          if (pOut2 >= 0 && Math.abs(iOut - rgbaOrGray[pOut2 * 4 + bestC]) > 20) continue;
+          const denom = aIn * (255.0 - iOut);
+          if (denom <= 20.0) continue;
+          const g = (iIn - iOut) / denom;
+          if (g >= -0.2 && g <= 1.55) samples.push(g);
+        } else {
+          const iIn = rgbaOrGray[pIn];
+          const iOut = rgbaOrGray[pOut];
+          if (pOut2 >= 0 && Math.abs(iOut - rgbaOrGray[pOut2]) > 20) continue;
+          const denom = aIn * (255.0 - iOut);
+          if (denom <= 20.0) continue;
+          const g = (iIn - iOut) / denom;
+          if (g >= -0.2 && g <= 1.55) samples.push(g);
         }
-        const denom = aIn * (255.0 - iOut);
-        if (denom <= 20.0) continue;
-        const g = (iIn - iOut) / denom;
-        if (g >= 0.12 && g <= 1.55) samples.push(g);
       }
     }
     if (samples.length < 12) return 0.90;
     samples.sort((a, b) => a - b);
-    // Use upper-middle median (trimmed mean around 50th percentile) so clipped bright outliers never drag gain low
     const lo = Math.floor(samples.length * 0.42);
     const hi = Math.max(lo + 1, Math.floor(samples.length * 0.62));
     let sum = 0;
     for (let i = lo; i < hi; i++) sum += samples[i];
-    return clamp(sum / (hi - lo), 0.15, 1.45);
+    return clamp(sum / (hi - lo), 0.0, 1.45);
   }
 
   /**
@@ -662,7 +678,7 @@
     }
   }
 
-  function createFastFrameCleaner(width, height, state) {
+  function createFastFrameCleaner(width, height, state, options = {}) {
     const targetSize = Math.max(12, Math.round(state.baseSize * state.scale));
     const mask = getScaledMask(state.baseSize, targetSize, state.blur || 0);
     if (!mask) return null;
@@ -675,8 +691,15 @@
     const mh = Math.min(targetSize, height - y0);
     if (mw <= 0 || mh <= 0) return null;
 
+    const adaptiveGain = Boolean(options.adaptiveGain && state.method === 'unblend');
     const healWeight = state.method === 'unblend' ? clamp(state.edgeHeal ?? 0, 0, 1) : 0;
-    const pad = healWeight > 0.02 && x0 >= 2 && y0 >= 2 && x0 + mw + 2 <= width && y0 + mh + 2 <= height ? 2 : 0;
+    const sampleMargin = adaptiveGain ? Math.max(4, Math.round(targetSize * 0.1)) : 0;
+    const pad =
+      adaptiveGain
+        ? Math.min(sampleMargin, x0, y0, width - (x0 + mw), height - (y0 + mh))
+        : healWeight > 0.02 && x0 >= 2 && y0 >= 2 && x0 + mw + 2 <= width && y0 + mh + 2 <= height
+        ? 2
+        : 0;
     const pw = mw + pad * 2;
     const ph = mh + pad * 2;
     const total = pw * ph;
@@ -689,24 +712,66 @@
       }
     }
 
-    // Precompute sparse active unblend pixels & inverse-alpha constants (ZERO work per frame on empty pixels!)
+    // Precompute sparse active unblend pixels (store raw mask values so gain can adapt per-frame!)
     const unblendIdx = [];
-    const unblendA255 = [];
-    const unblendInvDenom = [];
+    const unblendMaskVals = [];
     for (let my = 0; my < mh; my++) {
       const iy = my + pad;
       for (let mx = 0; mx < mw; mx++) {
-        const a = clamp(activeMask[my * mw + mx] * state.gain, 0, 0.96);
-        if (a < 0.008) continue;
+        const m = activeMask[my * mw + mx];
+        if (m < 0.008) continue;
         const ix = mx + pad;
         unblendIdx.push(iy * pw + ix);
-        unblendA255.push(a * 255.0);
-        unblendInvDenom.push(1.0 / (1.0 - a));
+        unblendMaskVals.push(m);
       }
     }
     const uIdx = new Int32Array(unblendIdx);
-    const uA255 = new Float32Array(unblendA255);
-    const uInv = new Float32Array(unblendInvDenom);
+    const uMask = new Float32Array(unblendMaskVals);
+
+    // Precompute sparse perpendicular boundary-pair coordinates for instant per-frame gain solving
+    const pairIn = [];
+    const pairOut = [];
+    const pairOut2 = [];
+    const pairAlpha = [];
+    if (adaptiveGain && pad >= 4) {
+      const { gx: mgx, gy: mgy } = computeGradientField(activeMask, mw, mh);
+      const step = Math.max(2.5, targetSize * 0.075);
+      const stride = Math.max(1, Math.floor(Math.min(mw, mh) / 48));
+      for (let y = 1; y < mh - 1; y += stride) {
+        for (let x = 1; x < mw - 1; x += stride) {
+          const i = y * mw + x;
+          const mag = Math.hypot(mgx[i], mgy[i]);
+          if (mag < 0.05) continue;
+          const nx = mgx[i] / mag;
+          const ny = mgy[i] / mag;
+          const txIn = Math.round(x + nx * step);
+          const tyIn = Math.round(y + ny * step);
+          if (txIn < 0 || txIn >= mw || tyIn < 0 || tyIn >= mh) continue;
+          const aIn = activeMask[tyIn * mw + txIn];
+          if (aIn < 0.25) continue;
+
+          const pInX = Math.round(pad + x + nx * step);
+          const pInY = Math.round(pad + y + ny * step);
+          const pOutX = Math.round(pad + x - nx * step);
+          const pOutY = Math.round(pad + y - ny * step);
+          const pOut2X = Math.round(pad + x - nx * (step + 2.5));
+          const pOut2Y = Math.round(pad + y - ny * (step + 2.5));
+          if (pInX < 0 || pInX >= pw || pInY < 0 || pInY >= ph) continue;
+          if (pOutX < 0 || pOutX >= pw || pOutY < 0 || pOutY >= ph) continue;
+
+          pairIn.push((pInY * pw + pInX) * 4);
+          pairOut.push((pOutY * pw + pOutX) * 4);
+          pairOut2.push(
+            pOut2X >= 0 && pOut2X < pw && pOut2Y >= 0 && pOut2Y < ph ? (pOut2Y * pw + pOut2X) * 4 : -1
+          );
+          pairAlpha.push(aIn);
+        }
+      }
+    }
+    const gSamples = adaptiveGain ? new Float32Array(pairIn.length) : null;
+    let smoothedGain = state.gain;
+    let minSeenGain = state.gain;
+    let maxSeenGain = state.gain;
 
     // Precompute sparse dilated seam-healing band pixel list & Gauss-Seidel buffers once!
     let bandList = null;
@@ -755,7 +820,46 @@
     const sx = x0 - pad;
     const sy = y0 - pad;
 
-    return function cleanContext(ctx) {
+    function solveFrameGain(data) {
+      let n = 0;
+      for (let k = 0; k < pairIn.length; k++) {
+        const oBase = pairOut[k];
+        const iBase = pairIn[k];
+        // Pick color channel with maximum headroom (255 - out) so yellow/red/cyan clothing never breaks gain!
+        let bestC = 0;
+        let minOut = data[oBase];
+        if (data[oBase + 1] < minOut) { minOut = data[oBase + 1]; bestC = 1; }
+        if (data[oBase + 2] < minOut) { minOut = data[oBase + 2]; bestC = 2; }
+        const iOut = data[oBase + bestC];
+        const iIn = data[iBase + bestC];
+        const o2 = pairOut2[k];
+        if (o2 >= 0 && Math.abs(iOut - data[o2 + bestC]) > 22) continue;
+        const denom = pairAlpha[k] * (255.0 - iOut);
+        if (denom <= 20.0) continue;
+        const g = (iIn - iOut) / denom;
+        if (g >= -0.25 && g <= 1.55) gSamples[n++] = g;
+      }
+      if (n < 10) return smoothedGain;
+      // Sort active prefix without allocating new array
+      const view = gSamples.subarray(0, n);
+      view.sort();
+      const lo = Math.floor(n * 0.40);
+      const hi = Math.max(lo + 1, Math.floor(n * 0.60));
+      let sum = 0;
+      for (let i = lo; i < hi; i++) sum += view[i];
+      const measured = clamp(sum / (hi - lo), 0.0, 1.45);
+      // If watermark faded out / disappeared on this frame, skip subtraction immediately (zero dark star hole!)
+      if (measured < 0.08) {
+        smoothedGain = 0;
+        return 0;
+      }
+      // Snap fast on large scene cuts or opacity drops; smooth gently on steady shots
+      const delta = Math.abs(measured - smoothedGain);
+      smoothedGain = delta > 0.14 ? measured : smoothedGain * 0.62 + measured * 0.38;
+      return smoothedGain;
+    }
+
+    const cleaner = function cleanContext(ctx) {
       const patch = ctx.getImageData(sx, sy, pw, ph);
       if (state.method === 'inpaint') {
         processPatch(patch, pw, ph, activeMask, state.gain, 'inpaint', 0, pad);
@@ -764,11 +868,20 @@
       }
 
       const data = patch.data;
+      const gFrame = adaptiveGain && pairIn.length >= 10 ? solveFrameGain(data) : state.gain;
+      if (gFrame < minSeenGain) minSeenGain = gFrame;
+      if (gFrame > maxSeenGain) maxSeenGain = gFrame;
+
+      // Watermark absent on this frame -> leave frame 100% untouched!
+      if (gFrame < 0.04) return;
+
       if (!bandList) {
         for (let k = 0; k < uIdx.length; k++) {
+          const a = clamp(uMask[k] * gFrame, 0, 0.96);
+          if (a < 0.008) continue;
+          const a255 = a * 255.0;
+          const inv = 1.0 / (1.0 - a);
           const p = uIdx[k] * 4;
-          const a255 = uA255[k];
-          const inv = uInv[k];
           data[p] = clamp(Math.round((data[p] - a255) * inv), 0, 255);
           data[p + 1] = clamp(Math.round((data[p + 1] - a255) * inv), 0, 255);
           data[p + 2] = clamp(Math.round((data[p + 2] - a255) * inv), 0, 255);
@@ -777,7 +890,7 @@
         return;
       }
 
-      // Zero-allocation copy + unblend + sparse Gauss-Seidel seam heal
+      // Zero-allocation copy + adaptive unblend + sparse Gauss-Seidel seam heal
       for (let i = 0; i < total; i++) {
         const p = i * 4;
         const j = i * 3;
@@ -786,9 +899,11 @@
         floatRgb[j + 2] = data[p + 2];
       }
       for (let k = 0; k < uIdx.length; k++) {
+        const a = clamp(uMask[k] * gFrame, 0, 0.96);
+        if (a < 0.008) continue;
+        const a255 = a * 255.0;
+        const inv = 1.0 / (1.0 - a);
         const j = uIdx[k] * 3;
-        const a255 = uA255[k];
-        const inv = uInv[k];
         floatRgb[j] = clamp((floatRgb[j] - a255) * inv, 0, 255);
         floatRgb[j + 1] = clamp((floatRgb[j + 1] - a255) * inv, 0, 255);
         floatRgb[j + 2] = clamp((floatRgb[j + 2] - a255) * inv, 0, 255);
@@ -809,7 +924,6 @@
         }
       }
 
-      // Write exact unblended values for core pixels, then blend healed seam strictly on boundary band
       for (let k = 0; k < writeList.length; k++) {
         const bi = writeList[k];
         const p = bi * 4;
@@ -829,6 +943,9 @@
       }
       ctx.putImageData(patch, sx, sy);
     };
+
+    cleaner.getGainRange = () => ({ min: minSeenGain, max: maxSeenGain });
+    return cleaner;
   }
 
   function applyCleanToContext(ctx, width, height, state) {
@@ -1708,8 +1825,10 @@
       const procCtx = procCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
       const params = tuner.getParams();
 
-      // Precompute masks, inverse-alpha LUTs & sparse healing buffers ONCE before export
-      const fastClean = createFastFrameCleaner(width, height, params);
+      // Precompute masks, sparse healing buffers & enable per-frame adaptive gain on non-custom video exports
+      // (prevents dark burnt-star stains on bright clothing / fades / scene cuts!)
+      const useAdaptiveGain = params.method === 'unblend' && params.preset !== 'custom';
+      const fastClean = createFastFrameCleaner(width, height, params, { adaptiveGain: useAdaptiveGain });
 
       // Prefer manual exact-frame push (captureStream(0) + requestFrame) so 24/30/60 FPS match source cleanly!
       const canvasStream = procCanvas.captureStream(0);
@@ -1795,8 +1914,14 @@
         const avgFps = (renderedFrames / elapsedSec).toFixed(1);
         const actualMbps = ((blob.size * 8) / (dur * 1_000_000)).toFixed(1);
 
+        const rangeInfo = fastClean?.getGainRange ? fastClean.getGainRange() : null;
+        const gainTag =
+          useAdaptiveGain && rangeInfo
+            ? ` · gain ${rangeInfo.min.toFixed(2)}–${rangeInfo.max.toFixed(2)}x`
+            : '';
+
         resultPlayer.src = resultUrl;
-        resultMeta.textContent = `${outName} · ${width}×${height} · ${avgFps} fps · ${actualMbps} Mbps · ${formatBytes(blob.size)}${detectedAudio ? ' · Audio routed' : ''}`;
+        resultMeta.textContent = `${outName} · ${width}×${height} · ${avgFps} fps · ${actualMbps} Mbps · ${formatBytes(blob.size)}${gainTag}${detectedAudio ? ' · Audio routed' : ''}`;
         downloadLink.href = resultUrl;
         downloadLink.download = outName;
         resultsWrap.classList.remove('hidden');
