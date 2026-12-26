@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini Watermark Remover — Local Image &amp; Video Cleaner</title>
+  <meta name="description" content="Remove Google Gemini and Veo visible watermarks from images and videos locally in your browser. 100% private and offline-ready.">
+  <meta name="author" content="harik90">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://harik90.github.io/Gemini_WatermarkHider/">
+
+  <link rel="icon" type="image/png" href="./favicon.png?v=orig" sizes="32x32">
+  <link rel="icon" type="image/png" href="./assets/site-icon-96.png?v=orig" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="./assets/site-icon.svg?v=orig">
+  <link rel="shortcut icon" type="image/x-icon" href="./favicon.ico?v=orig">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/site-icon-apple-touch.png?v=orig">
+  <link rel="manifest" href="./assets/site.webmanifest?v=orig">
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('gemini-remover:theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="./style.css?v=mono-v13">
+  <script defer src="./main.js?v=mono-v13"></script>
+</head>
+<body id="top">
+  <!-- Seamless Header (blends directly into body background) -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="#top" class="brand" aria-label="Gemini Remover home">
+        <img src="./assets/site-icon-96.png?v=orig" alt="" width="24" height="24" class="brand-icon-img">
+        <span class="brand-title">GEMINI_REMOVER</span>
+      </a>
+
+      <nav class="nav-menu" aria-label="Primary navigation">
+        <a href="#tool-workspace" class="nav-link" data-switch-tab="image">Image</a>
+        <a href="#tool-workspace" class="nav-link" data-switch-tab="video">Video</a>
+        <a href="#comparison" class="nav-link">Compare</a>
+        <a href="#guide" class="nav-link">Guide</a>
+      </nav>
+
+      <div id="header-actions" class="header-actions">
+        <div class="mobile-nav-links">
+          <a href="#tool-workspace" class="mobile-nav-link" data-switch-tab="image">Image</a>
+          <a href="#tool-workspace" class="mobile-nav-link" data-switch-tab="video">Video</a>
+          <a href="#comparison" class="mobile-nav-link">Compare</a>
+          <a href="#guide" class="mobile-nav-link">Guide</a>
+        </div>
+
+        <div class="header-action-strip" role="group" aria-label="Theme and GitHub">
+          <button type="button" id="theme-toggle-btn" class="strip-btn theme-toggle-btn" data-theme-toggle aria-label="Switch to light theme" title="Toggle theme">
+            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="5"></line>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"></line>
+              <line x1="16.95" y1="16.95" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="5" y2="12"></line>
+              <line x1="19" y1="12" x2="22" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"></line>
+              <line x1="16.95" y1="7.05" x2="19.07" y2="4.93"></line>
+            </svg>
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <a class="strip-btn github-btn" href="https://github.com/harik90/Gemini_WatermarkHider" target="_blank" rel="noopener noreferrer" title="GitHub">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.41-5.27 5.69.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>
+            <span class="github-btn-stars" data-gh-stars data-gh-compact>3</span>
+          </a>
+        </div>
+      </div>
+
+      <button id="mobile-menu-toggle" class="mobile-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="header-actions">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Centered Main Content -->
+  <main class="container">
+    <!-- Seamless Hero -->
+    <section class="hero-section">
+      <div class="hero-copy">
+        <h1 class="hero-title">Clean watermarks.<br>Keep every pixel.</h1>
+        <p class="hero-description">
+          Exact alpha unblending for Gemini images and Veo videos. Local and offline.
+        </p>
+        <div class="hero-actions">
+          <a href="#tool-workspace" class="btn btn-cta">Open workspace</a>
+          <a href="#comparison" class="btn btn-mono">Compare</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <canvas id="halftone-sphere" width="380" height="380"></canvas>
+      </div>
+    </section>
+
+    <!-- Working Workspace -->
+    <section id="tool-workspace" class="workspace-section" aria-label="Watermark removal workspace">
+      <div class="tab-container" role="tablist" aria-label="Media type">
+        <button id="tab-image" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="image-panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Image</span>
+        </button>
+        <button id="tab-video" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="video-panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16"></rect>
+            <polygon points="10 9 15 12 10 15 10 9"></polygon>
+          </svg>
+          <span>Video</span>
+        </button>
+      </div>
+
+      <div class="card console-card">
+        <!-- Image Remover Panel -->
+        <div id="image-panel" role="tabpanel" aria-labelledby="tab-image">
+          <div class="toolbar-row">
+            <label for="img-mode-select" class="preset-label">MODE</label>
+            <select id="img-mode-select" class="format-select">
+              <option value="auto" selected>Auto-Detect (Recommended)</option>
+              <option value="gemini_96">Gemini Large (96px)</option>
+              <option value="gemini_48">Gemini Small (48px)</option>
+              <option value="adaptive">Adaptive / Nano Banana (0.60x)</option>
+              <option value="inpaint">Soft Corner Inpaint (Opaque)</option>
+              <option value="custom" hidden>Custom (Manual)</option>
+            </select>
+          </div>
+
+          <div id="img-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload, drag and drop, or paste Gemini images">
+            <div class="dropzone-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                <path d="M21 15v4H3v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-title">Drop, upload, or paste (Ctrl+V)</p>
+            <p class="dropzone-sub">PNG · JPG · WEBP</p>
+          </div>
+          <input id="img-input" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden">
+
+          <div id="img-error-banner" class="status-banner error hidden" role="alert">
+            <span id="img-error-text"></span>
+            <button type="button" class="status-banner-close" data-dismiss="img-error-banner" aria-label="Dismiss message">&times;</button>
+          </div>
+
+          <div id="img-batch-bar" class="batch-bar hidden">
+            <div id="img-batch-pills" class="batch-pills"></div>
+            <button id="img-batch-export-btn" class="btn btn-cta btn-sm" type="button">Export all</button>
+          </div>
+
+          <div id="img-tuner-container" class="tuner-container hidden">
+            <div id="img-detect-badge" class="detect-badge"></div>
+
+            <div class="tuner-preview-row">
+              <div class="tuner-canvas-box main-box">
+                <span class="canvas-title">PREVIEW</span>
+                <div class="canvas-wrapper">
+                  <canvas id="img-main-canvas" class="interactive-canvas"></canvas>
+                </div>
+                <p class="tuner-hint">Drag on the preview to align the mask box.</p>
+              </div>
+              <div class="tuner-canvas-box zoom-box">
+                <div class="zoom-card">
+                  <span class="canvas-title">ORIGINAL</span>
+                  <div class="canvas-wrapper">
+                    <canvas id="img-zoom-orig" width="160" height="160"></canvas>
+                  </div>
+                </div>
+                <div class="zoom-card">
+                  <span class="canvas-title title-bright">CLEANED</span>
+                  <div class="canvas-wrapper">
+                    <canvas id="img-zoom-clean" width="160" height="160"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tuner-preset-row">
+              <div class="tuner-preset-buttons" id="img-preset-buttons">
+                <button type="button" class="btn-preset active" data-preset="auto">Auto</button>
+                <button type="button" class="btn-preset" data-preset="gemini_96">96px</button>
+                <button type="button" class="btn-preset" data-preset="gemini_48">48px</button>
+                <button type="button" class="btn-preset" data-preset="adaptive">0.60x</button>
+                <button type="button" class="btn-preset" data-preset="inpaint">Inpaint</button>
+              </div>
+            </div>
+
+            <div class="tuner-sliders">
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="img-gain">
+                  <span>STRENGTH</span>
+                  <span id="img-gain-val" class="slider-val">1.00x</span>
+                </label>
+                <input id="img-gain" type="range" min="0.10" max="1.50" step="0.02" value="1.00">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="img-scale">
+                  <span>SCALE</span>
+                  <span id="img-scale-val" class="slider-val">1.00x</span>
+                </label>
+                <input id="img-scale" type="range" min="0.25" max="2.50" step="0.01" value="1.00">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="img-pos-x">
+                  <span>OFFSET X</span>
+                  <span id="img-pos-x-val" class="slider-val">-160px</span>
+                </label>
+                <input id="img-pos-x" type="range" min="-600" max="0" step="1" value="-160">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="img-pos-y">
+                  <span>OFFSET Y</span>
+                  <span id="img-pos-y-val" class="slider-val">-160px</span>
+                </label>
+                <input id="img-pos-y" type="range" min="-600" max="0" step="1" value="-160">
+              </div>
+              <div class="slider-group slider-full">
+                <label class="tuner-slider-label" for="img-heal">
+                  <span>EDGE DE-HALO</span>
+                  <span id="img-heal-val" class="slider-val">25%</span>
+                </label>
+                <input id="img-heal" type="range" min="0" max="100" step="5" value="25">
+              </div>
+            </div>
+
+            <div class="tuner-actions">
+              <select id="img-export-format" class="format-select" aria-label="Export image format">
+                <option value="image/png" selected>PNG (Lossless)</option>
+                <option value="image/webp">WebP (95%)</option>
+                <option value="image/jpeg">JPG (95%)</option>
+              </select>
+              <button id="img-export-btn" class="btn btn-cta" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M21 15v4H3v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Export</span>
+              </button>
+              <button id="img-redetect-btn" class="btn btn-mono" type="button">Auto-Detect</button>
+              <button id="img-reset-btn" class="btn btn-mono" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div id="img-results" class="result-card-wrap hidden">
+            <div class="result-frame">
+              <img id="img-result-preview" class="result-preview-img" alt="Cleaned image output">
+            </div>
+            <p id="img-result-meta" class="result-meta"></p>
+            <div class="tuner-actions">
+              <a id="img-download-link" class="btn btn-cta" download="clean_image.png">Download</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Video Remover Panel -->
+        <div id="video-panel" class="hidden" role="tabpanel" aria-labelledby="tab-video">
+          <div class="toolbar-row">
+            <label for="video-mode-select" class="preset-label">METHOD</label>
+            <select id="video-mode-select" class="format-select">
+              <option value="auto" selected>Auto-Detect Sparkle (Unblend)</option>
+              <option value="gemini_96">Gemini Large (96px)</option>
+              <option value="gemini_48">Gemini Small (48px)</option>
+              <option value="adaptive">Adaptive Sparkle (0.60x)</option>
+              <option value="inpaint">Soft Corner Inpaint (Veo / Opaque)</option>
+              <option value="custom" hidden>Custom (Manual)</option>
+            </select>
+          </div>
+
+          <div id="video-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload or drop a video">
+            <div class="dropzone-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16"></rect>
+                <polygon points="10 9 15 12 10 15 10 9"></polygon>
+              </svg>
+            </div>
+            <p class="dropzone-title">Drop or upload a video</p>
+            <p class="dropzone-sub">MP4 · WEBM · MOV</p>
+          </div>
+          <input id="video-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden">
+
+          <div id="video-error-banner" class="status-banner error hidden" role="alert">
+            <span id="video-error-text"></span>
+            <button type="button" class="status-banner-close" data-dismiss="video-error-banner" aria-label="Dismiss message">&times;</button>
+          </div>
+
+          <div id="video-tuner-container" class="tuner-container hidden">
+            <div id="video-detect-badge" class="detect-badge"></div>
+
+            <div class="video-scrubber-row">
+              <label for="video-scrub">FRAME</label>
+              <input id="video-scrub" type="range" min="0" max="10" step="0.1" value="0.2">
+              <span id="video-time-label" class="video-time-label">0.2s / 0.0s</span>
+            </div>
+
+            <div class="tuner-preview-row">
+              <div class="tuner-canvas-box main-box">
+                <span class="canvas-title">PREVIEW</span>
+                <div class="canvas-wrapper">
+                  <canvas id="video-main-canvas" class="interactive-canvas"></canvas>
+                </div>
+                <p class="tuner-hint">Drag on the frame to align the mask box.</p>
+              </div>
+              <div class="tuner-canvas-box zoom-box">
+                <div class="zoom-card">
+                  <span class="canvas-title">ORIGINAL</span>
+                  <div class="canvas-wrapper">
+                    <canvas id="video-zoom-orig" width="160" height="160"></canvas>
+                  </div>
+                </div>
+                <div class="zoom-card">
+                  <span class="canvas-title title-bright">CLEANED</span>
+                  <div class="canvas-wrapper">
+                    <canvas id="video-zoom-clean" width="160" height="160"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tuner-preset-row">
+              <div class="tuner-preset-buttons" id="video-preset-buttons">
+                <button type="button" class="btn-preset active" data-preset="auto">Auto</button>
+                <button type="button" class="btn-preset" data-preset="gemini_96">96px</button>
+                <button type="button" class="btn-preset" data-preset="gemini_48">48px</button>
+                <button type="button" class="btn-preset" data-preset="adaptive">0.60x</button>
+                <button type="button" class="btn-preset" data-preset="inpaint">Inpaint</button>
+              </div>
+            </div>
+
+            <div class="tuner-sliders">
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="video-gain">
+                  <span>STRENGTH</span>
+                  <span id="video-gain-val" class="slider-val">1.00x</span>
+                </label>
+                <input id="video-gain" type="range" min="0.10" max="1.50" step="0.02" value="1.00">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="video-scale">
+                  <span>SCALE</span>
+                  <span id="video-scale-val" class="slider-val">1.00x</span>
+                </label>
+                <input id="video-scale" type="range" min="0.25" max="2.50" step="0.01" value="1.00">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="video-pos-x">
+                  <span>OFFSET X</span>
+                  <span id="video-pos-x-val" class="slider-val">-160px</span>
+                </label>
+                <input id="video-pos-x" type="range" min="-600" max="0" step="1" value="-160">
+              </div>
+              <div class="slider-group">
+                <label class="tuner-slider-label" for="video-pos-y">
+                  <span>OFFSET Y</span>
+                  <span id="video-pos-y-val" class="slider-val">-160px</span>
+                </label>
+                <input id="video-pos-y" type="range" min="-600" max="0" step="1" value="-160">
+              </div>
+              <div class="slider-group slider-full">
+                <label class="tuner-slider-label" for="video-heal">
+                  <span>EDGE DE-HALO</span>
+                  <span id="video-heal-val" class="slider-val">25%</span>
+                </label>
+                <input id="video-heal" type="range" min="0" max="100" step="5" value="25">
+              </div>
+            </div>
+
+            <div class="tuner-actions">
+              <button id="video-export-btn" class="btn btn-cta" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span>Export Video</span>
+              </button>
+              <button id="video-redetect-btn" class="btn btn-mono" type="button">Auto-Detect</button>
+              <button id="video-reset-btn" class="btn btn-mono" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div id="video-status" class="video-status-box hidden">
+            <p id="video-status-label" class="status-label">Rendering locally...</p>
+            <div class="progress-bar-container">
+              <div id="video-progress-fill" class="progress-bar-fill"></div>
+            </div>
+            <div class="status-foot">
+              <p id="video-progress-text" class="progress-text">0%</p>
+              <button id="video-cancel-btn" class="btn btn-mono btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+
+          <div id="video-results" class="result-card-wrap hidden">
+            <video id="video-result-player" class="result-preview-video" controls playsinline></video>
+            <p id="video-result-meta" class="result-meta"></p>
+            <div class="tuner-actions">
+              <a id="video-download-link" class="btn btn-cta" download="clean_video.webm">Download</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Before / After Smooth Interactive Preview -->
+    <section id="comparison" class="comparison-section" aria-label="Before and after preview">
+      <div class="comparison-head">
+        <h2 class="section-title">Before &amp; After</h2>
+        <div class="compare-toggle" role="group" aria-label="Comparison view mode">
+          <button type="button" class="compare-toggle-btn active" data-compare-view="split" aria-pressed="true">SPLIT</button>
+          <button type="button" class="compare-toggle-btn" data-compare-view="side" aria-pressed="false">SIDE</button>
+          <button type="button" class="compare-toggle-btn" data-compare-view="zoom" aria-pressed="false">ZOOM</button>
+        </div>
+      </div>
+
+      <div class="comparison-stage" id="comparison-media" data-view="split" style="--split: 50%;">
+        <!-- Interactive Split / Zoom Slider -->
+        <div class="compare-slider-wrap" id="compare-slider-wrap">
+          <div class="compare-slider-viewport" id="compare-viewport" role="slider" tabindex="0" aria-label="Drag to compare cleaned and original image" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./assets/dog-after-engine.webp" alt="Golden retriever portrait after Gemini watermark removal" class="compare-img compare-img-after" draggable="false">
+            <div class="compare-before-clip">
+              <img src="./assets/dog-before.webp" alt="Golden retriever portrait with Gemini sparkle watermark" class="compare-img compare-img-before" draggable="false">
+            </div>
+            <span class="comparison-tag tag-left tag-inverted">CLEANED</span>
+            <span class="comparison-tag tag-right">ORIGINAL</span>
+            <div class="compare-divider" aria-hidden="true">
+              <span class="compare-handle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+                  <polyline points="9 6 3 12 9 18"></polyline>
+                  <polyline points="15 6 21 12 15 18"></polyline>
+                </svg>
+              </span>
+            </div>
+          </div>
+          <p class="compare-caption">DRAG TO COMPARE · 96PX GEMINI SPARKLE · 98% AUTO-DETECT MATCH</p>
+        </div>
+
+        <!-- Side-by-Side Cards -->
+        <div class="compare-side-grid" id="compare-side-grid">
+          <div class="comparison-card">
+            <span class="comparison-tag tag-left">BEFORE</span>
+            <div class="comparison-img-wrapper">
+              <img src="./assets/dog-before.webp" alt="Golden retriever portrait with visible bottom-right Gemini sparkle watermark">
+            </div>
+          </div>
+          <div class="comparison-card">
+            <span class="comparison-tag tag-left tag-inverted">AFTER</span>
+            <div class="comparison-img-wrapper">
+              <img src="./assets/dog-after-engine.webp" alt="Clean golden retriever portrait after alpha unblending watermark removal">
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Usage & Guide -->
+    <section id="guide" class="guide-section" aria-label="Usage and guide">
+      <div class="guide-head">
+        <h2 class="section-title">Usage &amp; Guide</h2>
+      </div>
+
+      <div class="hairline-grid">
+        <article class="guide-cell">
+          <span class="guide-step">01</span>
+          <h3 class="guide-title">Upload or Paste</h3>
+          <p class="guide-desc">Drop PNG, JPG, or WebP images (single or batch), press <code>Ctrl+V</code>, or switch to <strong>Video</strong> for MP4, WebM, and MOV.</p>
+        </article>
+        <article class="guide-cell">
+          <span class="guide-step">02</span>
+          <h3 class="guide-title">Auto-Detect &amp; Tune</h3>
+          <p class="guide-desc">Gradient-vector NCC finds the sparkle (<code>28px–192px</code>) and estimates opacity. Check <strong>ORIGINAL / CLEANED</strong> zoom boxes before exporting.</p>
+        </article>
+        <article class="guide-cell">
+          <span class="guide-step">03</span>
+          <h3 class="guide-title">Export Clean</h3>
+          <p class="guide-desc">Download lossless PNG, WebP, JPG, batch-clean multiple files, or render cleaned video locally with browser audio routing.</p>
+        </article>
+      </div>
+
+      <div class="guide-table" role="table" aria-label="Mode reference">
+        <div class="guide-row guide-row-head" role="row">
+          <span role="columnheader">MODE</span>
+          <span role="columnheader">WHEN TO USE</span>
+        </div>
+        <div class="guide-row" role="row">
+          <code role="cell">Auto-Detect</code>
+          <span role="cell">Default for Gemini, Imagen, Nano Banana, Veo sparkles, and resized screenshots across light or dark edges.</span>
+        </div>
+        <div class="guide-row" role="row">
+          <code role="cell">96px / 48px</code>
+          <span role="cell">Fixed canonical corner masks at standard full strength (<code>1.00x</code>).</span>
+        </div>
+        <div class="guide-row" role="row">
+          <code role="cell">Adaptive 0.60x</code>
+          <span role="cell">Newer softer-opacity Gemini / Nano Banana images with wider <code>2×</code> corner margin.</span>
+        </div>
+        <div class="guide-row" role="row">
+          <code role="cell">Soft Inpaint</code>
+          <span role="cell">Opaque non-sparkle badges (such as Veo text logos). Drag the box directly over the badge.</span>
+        </div>
+        <div class="guide-row" role="row">
+          <code role="cell">Edge De-Halo</code>
+          <span role="cell">Cleans faint outlines caused by JPEG, WebP, or video compression. Set <code>0%</code> for raw inverse unblending.</span>
+        </div>
+      </div>
+
+      <div class="guide-faq">
+        <details class="faq-item">
+          <summary class="faq-question">
+            <span class="faq-q-left">
+              <span class="faq-num">01</span>
+              <span>Faint outline still visible after auto-detection?</span>
+            </span>
+            <svg class="faq-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </summary>
+          <div class="faq-answer">
+            Adjust <code>STRENGTH</code> (usually <code>0.55x–1.05x</code>), nudge <code>OFFSET X / Y</code> by <code>1–2px</code> if cropped, or raise <code>EDGE DE-HALO</code> until the zoom preview is clean.
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-question">
+            <span class="faq-q-left">
+              <span class="faq-num">02</span>
+              <span>Are files uploaded anywhere? Does it run offline?</span>
+            </span>
+            <svg class="faq-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </summary>
+          <div class="faq-answer">
+            Zero uploads and zero tracking. Everything runs via Canvas 2D and MediaRecorder; reference masks are embedded in <code>main.js</code> so <code>index.html</code> also works offline via <code>file://</code>.
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary class="faq-question">
+            <span class="faq-q-left">
+              <span class="faq-num">03</span>
+              <span>How do I clean videos with opaque Veo badges?</span>
+            </span>
+            <svg class="faq-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </summary>
+          <div class="faq-answer">
+            Open the <strong>Video</strong> tab, choose <strong>Soft Corner Inpaint</strong>, scrub to a clear frame, drag the box directly onto the badge, and export locally.
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Centered Footer -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span class="footer-left">
+        <img src="./assets/site-icon-96.png?v=orig" alt="" width="16" height="16" class="footer-icon">
+        <span>© <span id="footer-year">2026</span> harik90 · MIT</span>
+      </span>
+      <span class="footer-telemetry">
+        <span>★ <strong data-gh-stars>3</strong></span>
+        <span class="spec-sep">·</span>
+        <span>FORKS <strong data-gh-forks>0</strong></span>
+        <span class="gh-live" data-gh-status="connecting">
+          <span class="gh-live-dot" aria-hidden="true"></span>
+          <span data-gh-status-label>Syncing</span>
+        </span>
+      </span>
+      <a href="#top" class="footer-top">Top ↑</a>
+    </div>
+  </footer>
+</body>
+</html>

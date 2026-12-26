@@ -1,16 +1,17 @@
-# gemini-cleaner
+# Gemini Watermark Remover
 
-a quiet, private utility to remove google gemini and veo watermarks from images and video sequences.
+[![Live demo](https://img.shields.io/badge/demo-live-f9a47f)](https://harik90.github.io/Gemini_WatermarkHider/)
+[![GitHub stars](https://img.shields.io/github/stars/harik90/Gemini_WatermarkHider?style=social)](https://github.com/harik90/Gemini_WatermarkHider)
 
-## why
-gemini and veo stamp intrusive watermarks on every generated frame. cloud tools require uploading private creations to third-party servers. i built this to clean full sequences locally with zero uploads and zero quality loss.
+A clean, 100% client-side static web utility to remove Google Gemini and Veo visible watermarks from images and videos locally in your browser—with zero server uploads.
 
-## run
-```bash
-npm install
-pip install -r requirements.txt
-npm run server
-npm run dev
-```
+> If this tool saves you time, consider [starring the repository](https://github.com/harik90/Gemini_WatermarkHider) ⭐
 
-open http://localhost:3000 in your browser.
+## Usage
+
+- Open `index.html` directly in your browser (works offline via `file://`), or serve the directory over HTTP:
+  ```bash
+  python -m http.server 8080
+  ```
+- Upload, drag & drop, or paste (`Ctrl+V`) an image, or switch to **Video Remover** to clean a video locally.
+- Auto-detection locates the watermark and estimates strength; fine-tune with the live zoomed Original/Cleaned previews and sliders before exporting.
